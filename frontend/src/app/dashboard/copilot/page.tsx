@@ -155,13 +155,16 @@ export default function CopilotPage() {
         <div className="p-4 border-t border-border bg-muted/10">
           <form onSubmit={(e) => { e.preventDefault(); handleSend(); }} className="flex items-center gap-2">
             <Input
+              placeholder="AI Copilot is under construction..."
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              placeholder="Ask about candidates, compare profiles, generate reports..."
-              className="flex-1 h-9 text-xs"
-              disabled={isLoading}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSend();
+              }}
+              disabled={true}
+              className="pl-4 h-12 text-sm bg-muted/30 border-muted-foreground/20 focus-visible:ring-1 focus-visible:ring-primary/30"
             />
-            <Button type="submit" size="sm" className="h-9 px-3" disabled={isLoading || !inputValue.trim()}>
+            <Button size="icon" onClick={() => handleSend()} disabled={true} className="h-12 w-12 shrink-0">
               <Send className="h-3.5 w-3.5" />
             </Button>
           </form>

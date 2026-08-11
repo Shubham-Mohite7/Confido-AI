@@ -205,10 +205,31 @@ const parseResumePipeline = async (req, res, next) => {
  * Get placement readiness score details
  * GET /api/v1/resume/placement-score/:candidateId
  */
+/**
+ * Helper to resolve target user ID and enforce ownership/permission check
+ */
+const resolveTargetUserId = (req) => {
+    const { candidateId } = req.params;
+    if (!candidateId || candidateId === 'undefined' || candidateId === 'me' || candidateId === 'self') {
+        return req.user._id;
+    }
+    const reqUserIdStr = req.user._id.toString();
+    const candidateIdStr = candidateId.toString();
+
+    if (candidateIdStr !== reqUserIdStr && req.user.role !== 'admin' && req.user.role !== 'recruiter') {
+        throw new ApiError(403, 'Forbidden: You do not have permission to access another user\'s data');
+    }
+    return candidateId;
+};
+
+/**
+ * Get placement readiness score details
+ * GET /api/v1/resume/placement-score/:candidateId
+ */
 const getPlacementReadinessScore = async (req, res, next) => {
     try {
-        const { candidateId } = req.params;
-        const readiness = await PlacementReadiness.findOne({ user: candidateId })
+        const targetUserId = resolveTargetUserId(req);
+        const readiness = await PlacementReadiness.findOne({ user: targetUserId })
             .sort({ createdAt: -1 });
 
         if (!readiness) {
@@ -233,8 +254,8 @@ const getPlacementReadinessScore = async (req, res, next) => {
  */
 const getSkillGaps = async (req, res, next) => {
     try {
-        const { candidateId } = req.params;
-        const readiness = await PlacementReadiness.findOne({ user: candidateId })
+        const targetUserId = resolveTargetUserId(req);
+        const readiness = await PlacementReadiness.findOne({ user: targetUserId })
             .sort({ createdAt: -1 });
 
         if (!readiness) {
@@ -258,8 +279,8 @@ const getSkillGaps = async (req, res, next) => {
  */
 const getRecommendations = async (req, res, next) => {
     try {
-        const { candidateId } = req.params;
-        const readiness = await PlacementReadiness.findOne({ user: candidateId })
+        const targetUserId = resolveTargetUserId(req);
+        const readiness = await PlacementReadiness.findOne({ user: targetUserId })
             .sort({ createdAt: -1 });
 
         if (!readiness) {
@@ -283,8 +304,8 @@ const getRecommendations = async (req, res, next) => {
  */
 const getEvidenceList = async (req, res, next) => {
     try {
-        const { candidateId } = req.params;
-        const readiness = await PlacementReadiness.findOne({ user: candidateId })
+        const targetUserId = resolveTargetUserId(req);
+        const readiness = await PlacementReadiness.findOne({ user: targetUserId })
             .sort({ createdAt: -1 });
 
         if (!readiness) {
@@ -308,8 +329,8 @@ const getEvidenceList = async (req, res, next) => {
  */
 const getGithubAnalysis = async (req, res, next) => {
     try {
-        const { candidateId } = req.params;
-        const readiness = await PlacementReadiness.findOne({ user: candidateId })
+        const targetUserId = resolveTargetUserId(req);
+        const readiness = await PlacementReadiness.findOne({ user: targetUserId })
             .sort({ createdAt: -1 });
 
         if (!readiness) {
@@ -333,8 +354,8 @@ const getGithubAnalysis = async (req, res, next) => {
  */
 const getReadinessHistory = async (req, res, next) => {
     try {
-        const { candidateId } = req.params;
-        const history = await PlacementReadiness.find({ user: candidateId })
+        const targetUserId = resolveTargetUserId(req);
+        const history = await PlacementReadiness.find({ user: targetUserId })
             .sort({ createdAt: -1 });
 
         res.status(200).json({

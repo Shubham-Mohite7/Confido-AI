@@ -88,7 +88,8 @@ const categoryScoresSchema = new mongoose.Schema({
     projects: { type: Number, default: 0 },
     github: { type: Number, default: 0 },
     experience: { type: Number, default: 0 },
-    consistency: { type: Number, default: 0 }
+    consistency: { type: Number, default: 0 },
+    interview: { type: Number, default: 0 },  // Sprint 3: interview signal
 }, { _id: false });
 
 const evidenceItemSchema = new mongoose.Schema({
@@ -164,6 +165,11 @@ const placementReadinessSchema = new mongoose.Schema(
         version: {
             type: Number,
             default: 1
+        },
+        lastInterviewId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Interview',
+            default: null
         }
     },
     {

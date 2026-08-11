@@ -23,104 +23,101 @@ const questionSchema = new mongoose.Schema({
     },
     category: {
         type: String,
-        enum: ['behavioral', 'technical', 'situational'],
+        enum: ['behavioral', 'technical', 'situational', 'project_discussion', 'system_design', 'coding_explanation', 'hr'],
         required: true,
     },
     difficulty: {
         type: String,
-        enum: ['easy', 'medium', 'hard'],
-        default: 'medium',
+        enum: ['beginner', 'intermediate', 'advanced', 'easy', 'medium', 'hard'],
+        default: 'intermediate',
     },
-    expectedKeywords: [{
-        type: String,
-    }],
-    relatedSkill: {
-        type: String,
-        default: null,
-    },
+    expectedKeywords: [{ type: String }],
+    expectedConcepts: [{ type: String }],
+    evaluationCriteria: { type: mongoose.Schema.Types.Mixed, default: {} },
+    relatedSkill: { type: String, default: null },
+    isFollowUp: { type: Boolean, default: false },
+    parentQuestionId: { type: String, default: null },
+    resumeContext: { type: String, default: null }, // what resume data triggered this question
 }, { _id: false });
 
 // Schema for answer with detailed evaluation
+// Evidence item for a single answer
+const answerEvidenceSchema = new mongoose.Schema({
+    claim: { type: String },       // what we observed
+    proof: { type: String },       // quote from answer
+    verdict: { type: String, enum: ['positive', 'negative', 'neutral'], default: 'neutral' }
+}, { _id: false });
+
 const answerSchema = new mongoose.Schema({
-    questionId: {
-        type: String,
-        required: true,
-    },
-    questionText: {
-        type: String,
-        required: true,
-    },
+    questionId: { type: String, required: true },
+    questionText: { type: String, required: true },
     category: {
         type: String,
-        enum: ['behavioral', 'technical', 'situational'],
+        enum: ['behavioral', 'technical', 'situational', 'project_discussion', 'system_design', 'coding_explanation', 'hr'],
         required: true,
     },
-    answerText: {
-        type: String,
-        required: true,
-    },
+    answerText: { type: String, required: true },
+    isFollowUp: { type: Boolean, default: false },
+    answeredAt: { type: Date, default: Date.now },
 
-    // AI Evaluation Results
-    score: {
-        type: Number, // 0-100
-        min: 0,
-        max: 100,
-        default: null,
+    // Multi-dimensional AI evaluation
+    scores: {
+        overall: { type: Number, min: 0, max: 100, default: null },
+        technical: { type: Number, min: 0, max: 100, default: null },
+        communication: { type: Number, min: 0, max: 100, default: null },
+        confidence: { type: Number, min: 0, max: 100, default: null },
+        problemSolving: { type: Number, min: 0, max: 100, default: null },
+        clarity: { type: Number, min: 0, max: 100, default: null },
     },
-    feedback: {
-        type: String,
-        default: null,
-    },
-    strengths: [{
-        type: String,
-    }],
-    improvements: [{
-        type: String,
-    }],
-    keywordsFound: [{
-        type: String,
-    }],
-    keywordsMissed: [{
-        type: String,
-    }],
+    feedback: { type: String, default: null },
+    strengths: [{ type: String }],
+    improvements: [{ type: String }],
+    keywordsFound: [{ type: String }],
+    keywordsMissed: [{ type: String }],
+    evidence: [answerEvidenceSchema],
+    fillerWordCount: { type: Number, default: 0 },
+    wordCount: { type: Number, default: 0 },
 
-    answeredAt: {
-        type: Date,
-        default: Date.now,
-    },
+    // Backward compat
+    score: { type: Number, min: 0, max: 100, default: null },
 }, { _id: false });
 
 // Schema for interview summary
 const summarySchema = new mongoose.Schema({
-    overallScore: {
-        type: Number,
-        min: 0,
-        max: 100,
-        default: null,
+    overallScore: { type: Number, min: 0, max: 100, default: null },
+    readinessLevel: { type: String, enum: ['Low', 'Medium', 'High'], default: null },
+    strongAreas: [{ type: String }],
+    weakAreas: [{ type: String }],
+    weakTopics: [{ type: String }],
+    commonMistakes: [{ type: String }],
+    // Multi-dimensional aggregate scores
+    dimensionScores: {
+        technical: { type: Number, default: null },
+        communication: { type: Number, default: null },
+        confidence: { type: Number, default: null },
+        problemSolving: { type: Number, default: null },
+        clarity: { type: Number, default: null },
     },
-    readinessLevel: {
-        type: String,
-        enum: ['Low', 'Medium', 'High'],
-        default: null,
-    },
-    strongAreas: [{
-        type: String,
-    }],
-    weakAreas: [{
-        type: String,
-    }],
+    // Category aggregate scores (backward compat)
     categoryScores: {
         behavioral: { type: Number, default: null },
         technical: { type: Number, default: null },
         situational: { type: Number, default: null },
+        project_discussion: { type: Number, default: null },
+        system_design: { type: Number, default: null },
+        hr: { type: Number, default: null },
     },
-    recommendations: [{
-        type: String,
+    recommendations: [{ type: String }],
+    improvementPlan: [{ type: String }],
+    feedbackSummary: { type: String, default: null },
+    // Evidence items for the recruiter report
+    evidenceItems: [{
+        dimension: String,
+        observation: String,
+        quote: String,
+        positive: Boolean
     }],
-    feedbackSummary: {
-        type: String,
-        default: null,
-    },
+    readinessImpactDelta: { type: Number, default: 0 }, // how many points interview changed readiness
 }, { _id: false });
 
 const interviewSchema = new mongoose.Schema(
@@ -144,28 +141,48 @@ const interviewSchema = new mongoose.Schema(
             default: 'classic',
         },
 
+        // Interview Category (Sprint 3)
+        interviewCategory: {
+            type: String,
+            enum: ['hr', 'technical', 'project_discussion', 'system_design', 'coding_explanation', 'behavioral'],
+            default: 'technical',
+        },
+
         // Job Context
         jobRole: {
             type: String,
             required: [true, 'Job role is required'],
             trim: true,
         },
-        jobDescription: {
-            type: String,
-            default: '',
-        },
+        jobDescription: { type: String, default: '' },
 
         // Interview difficulty
         difficulty: {
             type: String,
-            enum: ['easy', 'medium', 'hard'],
-            default: 'medium',
+            enum: ['beginner', 'intermediate', 'advanced', 'easy', 'medium', 'hard'],
+            default: 'intermediate',
         },
 
-        // Extracted from JD
-        extractedSkills: [{
+        // Extracted from JD / resume context
+        extractedSkills: [{ type: String }],
+        candidateProjects: [{ type: mongoose.Schema.Types.Mixed }], // from parsedResume
+
+        // Session State
+        status: {
             type: String,
-        }],
+            enum: ['in_progress', 'completed', 'abandoned'],
+            default: 'in_progress',
+        },
+        currentQuestionIndex: { type: Number, default: 0 },
+        totalQuestions: { type: Number, default: 0 },
+        durationSeconds: { type: Number, default: 0 }, // filled on complete
+
+        // Placement Readiness impact (filled after feedbackService runs)
+        readinessImpact: {
+            previousScore: { type: Number, default: null },
+            newScore: { type: Number, default: null },
+            delta: { type: Number, default: 0 },
+        },
 
         // Session State
         status: {

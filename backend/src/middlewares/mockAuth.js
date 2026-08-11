@@ -13,29 +13,13 @@
  */
 const MOCK_USER_ID = '000000000000000000000000'; // Replace with real user ID if needed
 
+const { ApiError } = require('./errorHandler');
+
 /**
- * Mock authentication - adds fake user to request
+ * Mock authentication - DEPRECATED / DISABLED
  */
 const mockAuth = async (req, res, next) => {
-    try {
-        // Create a mock user object
-        req.user = {
-            _id: MOCK_USER_ID,
-            id: MOCK_USER_ID,
-            email: 'test@example.com',
-            name: 'Test User',
-            isEmailVerified: true,
-            profileCompleteness: 100,
-            hasUploadedResume: false,
-        };
-
-        req.userId = MOCK_USER_ID;
-
-        next();
-    } catch (error) {
-        console.error('Mock auth error:', error);
-        next(error);
-    }
+    next(new ApiError(401, 'Mock authentication is disabled. Please authenticate with a real user account.'));
 };
 
 module.exports = { mockAuth };

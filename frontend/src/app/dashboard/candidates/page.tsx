@@ -73,6 +73,7 @@ export default function CandidatesPage() {
         description="Candidate intelligence profiles with evidence-based assessments"
         icon={Users}
       >
+        {/* 
         <Button variant="outline" size="sm" className="text-xs h-8 gap-1.5">
           <Download className="h-3.5 w-3.5" />
           Export
@@ -81,6 +82,7 @@ export default function CandidatesPage() {
           <UserPlus className="h-3.5 w-3.5" />
           Add Candidate
         </Button>
+        */}
       </PageHeader>
 
       {/* Search + Filters */}
@@ -94,6 +96,7 @@ export default function CandidatesPage() {
             className="pl-8 h-8 text-xs"
           />
         </div>
+        {/*
         <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5">
           <Filter className="h-3 w-3" />
           Filters
@@ -102,6 +105,7 @@ export default function CandidatesPage() {
           <ArrowUpDown className="h-3 w-3" />
           Sort
         </Button>
+        */}
       </div>
 
       {filtered.length === 0 ? (

@@ -405,55 +405,7 @@ export const resumeApi = {
 // INTERVIEW API
 // ============================================================================
 
-export const interviewApi = {
-  /**
-   * Start new interview session
-   */
-  start: (data: { targetRole: string; difficulty?: string; resumeId?: string }) =>
-    api.post<ApiResponse<{ interview: Interview }>>('/interview/start', data),
-
-  /**
-   * Create interview (alias for start)
-   */
-  create: (data: { targetRole: string; difficulty?: string }) =>
-    api.post<ApiResponse<{ interview: Interview }>>('/interview', data),
-
-  /**
-   * Get all interviews for current user
-   */
-  getAll: () => api.get<ApiResponse<{ interviews: Interview[] }>>('/interview'),
-
-  /**
-   * Get interview history
-   */
-  getHistory: () => api.get<ApiResponse<{ interviews: Interview[] }>>('/interview/history'),
-
-  /**
-   * Get single interview by ID
-   */
-  getById: (id: string) => api.get<ApiResponse<{ interview: Interview }>>(`/interview/${id}`),
-
-  /**
-   * Submit answer for a question
-   */
-  submitAnswer: (interviewId: string, questionId: string, answer: string) =>
-    api.post<ApiResponse<{ question: InterviewQuestion; interview: Interview }>>(
-      `/interview/${interviewId}/answer`,
-      { questionId, answer }
-    ),
-
-  /**
-   * Complete interview and get final results
-   */
-  complete: (id: string) =>
-    api.post<ApiResponse<{ interview: Interview }>>(`/interview/${id}/complete`),
-
-  /**
-   * Get interview summary/results
-   */
-  getSummary: (id: string) =>
-    api.get<ApiResponse<{ interview: Interview }>>(`/interview/${id}/summary`),
-};
+// (Legacy Interview API methods moved to the consolidated interviewApi at the bottom)
 
 // ============================================================================
 // UTILITY FUNCTIONS
@@ -953,6 +905,192 @@ export const recruiterApi = {
 
   queryCopilot: (message: string) =>
     api.post<ApiResponse<{ reply: string }>>('/recruiter/copilot', { message }),
+};
+
+// ─── Sprint 3: Interview Engine API ──────────────────────────────────────────
+
+export interface DimensionScores {
+  overall: number;
+  technical: number;
+  communication: number;
+  confidence: number;
+  problemSolving: number;
+  clarity: number;
+}
+
+export interface EvidenceItem {
+  claim: string;
+  proof: string;
+  verdict: 'positive' | 'negative' | 'neutral';
+}
+
+export interface InterviewEngineQuestion {
+  id: string;
+  questionText: string;
+  category: string;
+  difficulty: string;
+  expectedKeywords: string[];
+  expectedConcepts: string[];
+  isFollowUp: boolean;
+  resumeContext: string | null;
+  number: number;
+  total: number;
+}
+
+export interface InterviewEngineSession {
+  _id: string;
+  jobRole: string;
+  interviewCategory: string;
+  difficulty: string;
+  status: 'in_progress' | 'completed' | 'abandoned';
+  totalQuestions: number;
+  answeredCount: number;
+  currentQuestionIndex: number;
+  progress: number;
+  startedAt: string;
+  completedAt: string | null;
+  durationSeconds: number;
+  overallScore: number | null;
+  readinessLevel: 'Low' | 'Medium' | 'High' | null;
+}
+
+export interface AnswerEvaluation {
+  scores: DimensionScores;
+  feedback: string;
+  strengths: string[];
+  improvements: string[];
+  evidence: EvidenceItem[];
+  keywordsFound: string[];
+  keywordsMissed: string[];
+}
+
+export interface InterviewSummary {
+  overallScore: number;
+  readinessLevel: 'Low' | 'Medium' | 'High';
+  dimensionScores: DimensionScores;
+  strongAreas: string[];
+  weakAreas: string[];
+  weakTopics: string[];
+  commonMistakes: string[];
+  recommendations: string[];
+  improvementPlan: string[];
+  feedbackSummary: string;
+  evidenceItems: Array<{ dimension: string; observation: string; quote: string; positive: boolean }>;
+}
+
+export interface ReadinessImpact {
+  previousScore: number | null;
+  newScore: number | null;
+  delta: number;
+}
+
+export const interviewApi = {
+  // ─── Legacy / Sprint 1 Endpoints ──────────────────────────────────────────────
+  start: (data: { targetRole: string; difficulty?: string; resumeId?: string }) =>
+    api.post<ApiResponse<{ interview: Interview }>>('/interview/start', data),
+  create: (data: { targetRole: string; difficulty?: string }) =>
+    api.post<ApiResponse<{ interview: Interview }>>('/interview', data),
+  getAll: () => api.get<ApiResponse<{ interviews: Interview[] }>>('/interview'),
+  legacyGetHistory: (params?: { limit?: number }) => api.get<ApiResponse<{ interviews: Interview[] }>>('/interview/history', { params }),
+  getById: (id: string) => api.get<ApiResponse<{ interview: Interview }>>(`/interview/${id}`),
+  legacySubmitAnswer: (interviewId: string, questionId: string, answer: string) =>
+    api.post<ApiResponse<{ question: InterviewQuestion; interview: Interview }>>(
+      `/interview/${interviewId}/answer`,
+      { questionId, answer }
+    ),
+  complete: (id: string) =>
+    api.post<ApiResponse<{ interview: Interview }>>(`/interview/${id}/complete`),
+  getSummary: (id: string) =>
+    api.get<ApiResponse<{ interview: Interview }>>(`/interview/${id}/summary`),
+
+  // ─── Sprint 3 Engine Endpoints ────────────────────────────────────────────────
+  /** Start a new AI interview session */
+  startSession: (body: {
+    jobRole: string;
+    interviewCategory?: string;
+    difficulty?: string;
+    jobDescription?: string;
+    resumeId?: string;
+  }) =>
+    api.post<ApiResponse<{
+      session: InterviewEngineSession;
+      currentQuestion: InterviewEngineQuestion;
+      voiceEnabled: boolean;
+      whisperAvailable: boolean;
+    }>>('/interview/engine/start', body),
+
+  /** Get current session state */
+  getSession: (id: string) =>
+    api.get<ApiResponse<{
+      session: InterviewEngineSession;
+      currentQuestion: InterviewEngineQuestion | null;
+    }>>(`/interview/engine/${id}`),
+
+  /** Get next AI-generated question */
+  nextQuestion: (id: string) =>
+    api.post<ApiResponse<{
+      question: InterviewEngineQuestion | null;
+      sessionComplete: boolean;
+    }>>(`/interview/engine/${id}/next`),
+
+  /** Submit and evaluate an answer */
+  submitAnswer: (id: string, body: { questionId: string; answerText: string }) =>
+    api.post<ApiResponse<{
+      evaluation: AnswerEvaluation;
+      session: InterviewEngineSession;
+      sessionComplete: boolean;
+      answeredCount: number;
+      remainingCount: number;
+    }>>(`/interview/engine/${id}/answer`, body),
+
+  /** Complete interview and run full feedback pipeline */
+  completeSession: (id: string) =>
+    api.post<ApiResponse<{
+      session: InterviewEngineSession;
+      summary: InterviewSummary;
+      readinessImpact: ReadinessImpact;
+    }>>(`/interview/engine/${id}/complete`),
+
+  /** Get full interview report */
+  getReport: (id: string) =>
+    api.get<ApiResponse<{
+      report: {
+        session: InterviewEngineSession;
+        summary: InterviewSummary;
+        readinessImpact: ReadinessImpact;
+        qaBreakdown: Array<{
+          question: { id: string; text: string; category: string; difficulty: string; isFollowUp: boolean };
+          answer: {
+            text: string;
+            scores: DimensionScores;
+            feedback: string;
+            strengths: string[];
+            improvements: string[];
+            evidence: EvidenceItem[];
+            wordCount: number;
+            fillerWordCount: number;
+          } | null;
+        }>;
+      };
+    }>>(`/interview/engine/${id}/report`),
+
+  /** Get interview history */
+  getHistory: (params?: { limit?: number; page?: number; status?: string; interviewCategory?: string }) =>
+    api.get<ApiResponse<{
+      interviews: Array<InterviewEngineSession & { readinessImpact: ReadinessImpact | null }>;
+      pagination: { total: number; page: number; limit: number; totalPages: number };
+    }>>('/interview/engine/history', { params }),
+
+  /** Process a voice transcript from browser WebSpeech */
+  processTranscript: (transcript: string) =>
+    api.post<ApiResponse<{
+      transcript: string;
+      wordCount: number;
+      confidence: number;
+      valid: boolean;
+      reason: string;
+      whisperAvailable: boolean;
+    }>>('/interview/engine/transcribe', { transcript }),
 };
 
 export default api;

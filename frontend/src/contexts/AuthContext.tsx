@@ -34,9 +34,9 @@ interface AuthContextType extends AuthState {
 
 // Initial state
 const initialState: AuthState = {
-  user: { id: '1', name: 'AI Tester', email: 'test@test.com', role: 'user' } as any,
-  isLoading: false,
-  isAuthenticated: true,
+  user: null,
+  isLoading: true,
+  isAuthenticated: false,
   error: null,
 };
 
@@ -81,14 +81,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    * The backend validates the HttpOnly cookie
    */
   const checkAuth = useCallback(async () => {
-    // TEMPORARY: Bypass auth for dashboard development
-    updateState({
-      user: { id: '1', name: 'AI Tester', email: 'test@test.com', role: 'user' } as any,
-      isAuthenticated: true,
-      isLoading: false,
-      error: null,
-    });
-    return;
+    updateState({ isLoading: true });
 
     try {
       const response = await authApi.getProfile();
@@ -102,11 +95,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
 
       // Redirect away from auth pages if logged in
-      if (PUBLIC_ROUTES.slice(0, 3).includes(pathname)) {
-        // Don't redirect from home page, but redirect from login/register
-        if (pathname === '/login' || pathname === '/register') {
-          router.replace('/dashboard');
-        }
+      if (pathname === '/login' || pathname === '/register') {
+        router.replace('/dashboard');
       }
     } catch {
       // Not authenticated - clear state

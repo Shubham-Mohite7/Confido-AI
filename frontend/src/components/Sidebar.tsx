@@ -62,6 +62,12 @@ const menuGroups = [
     ],
   },
   {
+    label: 'Student Tools',
+    items: [
+      { title: 'Interview Center', href: '/dashboard/interview', icon: Mic },
+    ],
+  },
+  {
     label: 'Settings',
     items: [
       { title: 'Settings', href: '/dashboard/settings', icon: Settings },

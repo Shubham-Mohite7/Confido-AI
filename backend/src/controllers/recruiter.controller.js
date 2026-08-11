@@ -7,14 +7,8 @@ const { callLLM } = require('../utils/llmClient');
 
 const DEFAULT_RECRUITER = '000000000000000000000000';
 
-// Helper to query documents owned by current user OR default developer recruiter
 const getQueryFilter = (userId) => {
-    return {
-        $or: [
-            { recruiter: userId },
-            { recruiter: DEFAULT_RECRUITER }
-        ]
-    };
+    return { recruiter: userId };
 };
 
 /**
