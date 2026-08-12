@@ -30,31 +30,35 @@ help:
 	@echo "  make shell-ml     - Shell into ML service"
 	@echo "  make db-shell     - MongoDB shell"
 
-# Development
+# Development (with live code reloading)
 dev:
-	cd docker && docker-compose up --build
+	docker-compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 
 dev-detached:
-	cd docker && docker-compose up --build -d
+	docker-compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
 
 # Build images
 build:
-	cd docker && docker-compose build
+	docker-compose build --no-cache
 
-# Start services (detached)
+# Start services (rebuild image with latest code)
+up-build:
+	docker-compose up --build
+
+# Start existing services (detached)
 up:
-	cd docker && docker-compose up -d
+	docker-compose up -d
 
 # Stop services
 down:
-	cd docker && docker-compose down
+	docker-compose down
 
 # Production
 prod:
-	cd docker && docker-compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+	docker-compose -f docker-compose.yml -f docker/docker-compose.prod.yml up --build -d
 
 prod-down:
-	cd docker && docker-compose -f docker-compose.yml -f docker-compose.prod.yml down
+	docker-compose -f docker-compose.yml -f docker/docker-compose.prod.yml down
 
 # View all logs
 logs:

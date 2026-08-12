@@ -45,12 +45,11 @@ const analyzeAts = async (req, res, next) => {
 const parseJd = async (req, res, next) => {
     try {
         const { text, url, company, role } = req.body;
-        if (!text && !url) {
-            throw new ApiError(400, 'Please provide job description text or web URL');
+        if (!text) {
+            throw new ApiError(400, 'Please provide job description text (URL parsing is currently not supported)');
         }
 
-        // Mock JD extraction baseline if URL parsing is requested
-        const rawJdText = text || `Company: Google\nRole: Frontend Developer\nExperience: 2+ years\nRequired Skills: React, TypeScript, HTML, CSS\nPreferred Skills: Redux, TailwindCSS`;
+        const rawJdText = text;
 
         const words = rawJdText.toLowerCase().split(/\W+/);
         const allSkills = ['react', 'typescript', 'javascript', 'python', 'docker', 'aws', 'kubernetes', 'node.js', 'django', 'postgresql', 'mongodb', 'html', 'css', 'git'];

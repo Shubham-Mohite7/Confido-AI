@@ -5,8 +5,6 @@ const EvidenceSummary = require('../models/EvidenceSummary');
 const { ApiError } = require('../middlewares/errorHandler');
 const { callLLM } = require('../utils/llmClient');
 
-const DEFAULT_RECRUITER = '000000000000000000000000';
-
 const getQueryFilter = (userId) => {
     return { recruiter: userId };
 };
@@ -260,11 +258,6 @@ const getPlacementStats = async (req, res, next) => {
         const userId = req.userId;
         let stats = await PlacementIntelligence.findOne(getQueryFilter(userId));
 
-        if (!stats) {
-            // Fallback default
-            stats = await PlacementIntelligence.findOne({ recruiter: DEFAULT_RECRUITER });
-        }
-
         res.status(200).json({
             success: true,
             data: {
@@ -284,10 +277,6 @@ const getHiringAnalytics = async (req, res, next) => {
     try {
         const userId = req.userId;
         let stats = await HiringAnalytics.findOne(getQueryFilter(userId));
-
-        if (!stats) {
-            stats = await HiringAnalytics.findOne({ recruiter: DEFAULT_RECRUITER });
-        }
 
         res.status(200).json({
             success: true,
@@ -309,10 +298,6 @@ const getEvidenceSummary = async (req, res, next) => {
     try {
         const userId = req.userId;
         let summary = await EvidenceSummary.findOne(getQueryFilter(userId));
-
-        if (!summary) {
-            summary = await EvidenceSummary.findOne({ recruiter: DEFAULT_RECRUITER });
-        }
 
         // Generate Coverage Matrix dynamically from candidates list
         const candidates = await Candidate.find(getQueryFilter(userId));
