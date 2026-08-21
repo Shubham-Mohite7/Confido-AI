@@ -123,8 +123,29 @@ const authorize = (...roles) => {
     };
 };
 
+/**
+ * Middleware to check user type (student, recruiter, placement_officer)
+ */
+const requireUserType = (...types) => {
+    return (req, res, next) => {
+        if (!req.user) {
+            throw new ApiError(401, 'Not authorized');
+        }
+
+        if (!types.includes(req.user.userType)) {
+            throw new ApiError(
+                403,
+                'You do not have permission to access this resource'
+            );
+        }
+
+        next();
+    };
+};
+
 module.exports = {
     protect,
     optionalAuth,
     authorize,
+    requireUserType,
 };

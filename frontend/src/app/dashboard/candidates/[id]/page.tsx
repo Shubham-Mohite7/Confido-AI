@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
-import { recruiterApi } from '@/lib/api';
+import { recruiterApi, claimsApi, verificationApi, Claim, Evidence } from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
 import { LoadingState } from '@/components/LoadingState';
@@ -40,11 +40,28 @@ export default function CandidateProfilePage() {
   const params = useParams();
   const id = params.id as string;
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const { data: candidateData, isLoading: isLoadingCandidate, isError: isErrorCandidate, error: candidateError, refetch: refetchCandidate } = useQuery({
     queryKey: ['candidate-detail', id],
     queryFn: () => recruiterApi.getCandidateById(id),
     enabled: !!id
   });
+
+  const { data: claimsData, isLoading: isLoadingClaims, isError: isErrorClaims, error: claimsError, refetch: refetchClaims } = useQuery({
+    queryKey: ['candidate-claims', id],
+    queryFn: () => claimsApi.getCandidateClaims(id),
+    enabled: !!id
+  });
+
+  const { data: evidenceData } = useQuery({
+    queryKey: ['candidate-evidence-recruiter', id],
+    queryFn: () => verificationApi.getCandidateEvidenceForRecruiter(id),
+    enabled: !!id
+  });
+
+  const isLoading = isLoadingCandidate || isLoadingClaims;
+  const isError = isErrorCandidate || isErrorClaims;
+  const error = candidateError || claimsError;
+  const refetch = () => { refetchCandidate(); refetchClaims(); };
 
   if (isLoading) {
     return <LoadingState message="Loading candidate intelligence profile..." />;
@@ -59,7 +76,9 @@ export default function CandidateProfilePage() {
     );
   }
 
-  const candidate = data?.data?.data?.candidate;
+  const candidate = candidateData?.data?.data?.candidate;
+  const claims: Claim[] = claimsData?.data?.data?.claims || [];
+  const evidenceItems: Partial<Evidence>[] = evidenceData?.data?.data?.evidence || [];
 
   if (!candidate) {
     return (
@@ -77,9 +96,20 @@ export default function CandidateProfilePage() {
     );
   }
 
-  const evLevel = candidate.skills.some(s => s.level === 'verified') ? 'verified' :
-                  candidate.skills.some(s => s.level === 'collected') ? 'collected' :
-                  candidate.skills.some(s => s.level === 'review') ? 'review' : 'risk';
+  const verifiedClaims = claims.filter(c => c.status === 'verified');
+  const unverifiedClaims = claims.filter(c => c.status === 'unverified');
+
+  // Build claim → evidence map for drill-down
+  const evidenceByClaimId: Record<string, Partial<Evidence>[]> = {};
+  evidenceItems.forEach(ev => {
+    const claimId = String(ev.claim);
+    if (!evidenceByClaimId[claimId]) evidenceByClaimId[claimId] = [];
+    evidenceByClaimId[claimId].push(ev);
+  });
+
+  const evLevel = claims.length === 0 ? 'risk' :
+                  verifiedClaims.length / claims.length > 0.5 ? 'verified' :
+                  verifiedClaims.length > 0 ? 'collected' : 'review';
 
   return (
     <div className="space-y-6">
@@ -130,35 +160,94 @@ export default function CandidateProfilePage() {
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Left: Intelligence panels — 2 cols */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Skill Evidence */}
-          <Card className="border-border">
+          {/* Verified Capabilities — with Evidence Drill-Down */}
+          <Card className="border-border border-l-4 border-l-evidence-verified">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-primary" />
-                Skill Evidence Matrix
+                <ShieldCheck className="h-4 w-4 text-evidence-verified" />
+                Verified Capabilities
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-0 space-y-4">
-              {candidate.skills.map((skill) => (
-                <div key={skill.name} className="p-3 rounded-lg border border-border bg-card">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold">{skill.name}</span>
-                      <EvidenceBadge level={skill.level} size="sm" />
+              {verifiedClaims.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No claims have been verified by platform evidence yet.</p>
+              ) : (
+                verifiedClaims.map((claim) => {
+                  const claimEvidence = evidenceByClaimId[claim._id] || [];
+                  return (
+                    <div key={claim._id} className="p-3 rounded-lg border border-evidence-verified/20 bg-evidence-verified/5">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold">{claim.value}</span>
+                          <Badge variant="outline" className="text-2xs border-evidence-verified text-evidence-verified bg-evidence-verified/10">VERIFIED</Badge>
+                        </div>
+                        <span className="text-2xs text-muted-foreground">{claim.type}</span>
+                      </div>
+                      {/* Evidence drill-down */}
+                      {claimEvidence.length > 0 ? (
+                        <div className="mt-3 space-y-3">
+                          <p className="text-2xs font-semibold text-muted-foreground uppercase tracking-wide">Supporting Evidence</p>
+                          {claimEvidence.map((ev, i) => (
+                            <div key={i} className="bg-background border border-border/40 rounded-md p-3 space-y-2">
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs font-medium">{ev.sourceMechanism}</span>
+                                <span className="text-xs font-mono font-bold text-evidence-verified">{ev.evidenceScore}/100</span>
+                              </div>
+                              {ev.structuredEvaluation?.supported_claims && ev.structuredEvaluation.supported_claims.length > 0 && (
+                                <div className="space-y-1">
+                                  {ev.structuredEvaluation.supported_claims.slice(0, 2).map((obs, j) => (
+                                    <div key={j} className="flex items-start gap-1.5 text-2xs text-foreground/70">
+                                      <CheckCircle2 className="h-3 w-3 text-evidence-verified mt-0.5 shrink-0" />
+                                      {obs}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                              <p className="text-2xs text-muted-foreground">
+                                Evaluated: {ev.evaluatorMetadata?.evaluatedAt
+                                  ? new Date(ev.evaluatorMetadata.evaluatedAt).toLocaleDateString()
+                                  : 'N/A'}
+                                {' · '}Method: {ev.structuredEvaluation?.evaluationMethod}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-2xs text-muted-foreground mt-2">Evidence data loading...</p>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1">
-                      {skill.sources.map(s => (
-                        <span key={s} className="px-1.5 py-0.5 rounded bg-muted text-2xs font-medium text-muted-foreground">{s}</span>
-                      ))}
+                  );
+                })
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Unverified Claims */}
+          <Card className="border-border border-l-4 border-l-evidence-review mt-6">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-evidence-review" />
+                Unverified Claims (Pending Evidence)
+              </CardTitle>
+              <p className="text-xs text-muted-foreground">These claims were extracted from resumes/profiles but have not been proven.</p>
+            </CardHeader>
+            <CardContent className="pt-0 space-y-4">
+              {unverifiedClaims.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No unverified claims pending.</p>
+              ) : (
+                unverifiedClaims.map((claim) => (
+                  <div key={claim._id} className="p-3 rounded-lg border border-border bg-card">
+                    <div className="flex items-center justify-between mb-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-foreground/80">{claim.value}</span>
+                        <Badge variant="outline" className="text-2xs border-evidence-review text-evidence-review bg-evidence-review/10">UNVERIFIED</Badge>
+                      </div>
+                      <span className="text-2xs text-muted-foreground">{claim.source}</span>
                     </div>
+                    {claim.context && <p className="text-xs text-muted-foreground italic mt-2">"{claim.context}"</p>}
                   </div>
-                  <ConfidenceScore
-                    score={skill.confidence}
-                    reasoning={skill.reasoning}
-                    size="sm"
-                  />
-                </div>
-              ))}
+                ))
+              )}
             </CardContent>
           </Card>
 

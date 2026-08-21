@@ -20,6 +20,23 @@ services:
       timeout: 5s
       retries: 5
 
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: career-ai-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - career-ai-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # ML Service (Python FastAPI)
   ml-service:
     build:
@@ -78,12 +95,15 @@ services:
       - STRIPE_ENTERPRISE_PRICE_ID=${STRIPE_ENTERPRISE_PRICE_ID:-}
       - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@careerai.com}
       - ADMIN_DEFAULT_PASSWORD=${ADMIN_DEFAULT_PASSWORD:-}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
     volumes:
       - backend_uploads:/app/uploads
     depends_on:
       mongodb:
         condition: service_healthy
       ml-service:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     networks:
       - career-ai-network
@@ -114,4 +134,5 @@ networks:
 
 volumes:
   mongodb_data:
+  redis_data:
   backend_uploads:

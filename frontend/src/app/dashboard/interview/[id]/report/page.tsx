@@ -224,7 +224,7 @@ export default function InterviewReportPage() {
       <PageHeader
         title="Interview Report"
         description={`${session.jobRole} · ${session.interviewCategory?.replace('_', ' ')} · ${formatDate(session.startedAt)}`}
-        icon={<Trophy className="h-6 w-6" />}
+        icon={Trophy}
       />
 
       {/* ── Hero Score ── */}

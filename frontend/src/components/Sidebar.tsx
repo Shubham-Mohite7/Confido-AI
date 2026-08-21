@@ -29,13 +29,48 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Separator } from '@/components/ui/separator';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
-// Navigation structure — hiring intelligence platform
-const menuGroups = [
+// Role-specific navigation configuration
+type UserType = 'student' | 'recruiter' | 'placement_officer';
+
+interface NavItem {
+  title: string;
+  href: string;
+  icon: any;
+}
+
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+const studentMenuGroups: NavGroup[] = [
   {
     label: 'Command Center',
     items: [
       { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+      { title: 'Evidence Profile', href: '/dashboard/claims', icon: ShieldCheck },
       { title: 'Placement Readiness', href: '/dashboard/readiness', icon: GraduationCap },
+    ],
+  },
+  {
+    label: 'Practice',
+    items: [
+      { title: 'Interview Center', href: '/dashboard/interview', icon: Mic },
+    ],
+  },
+  {
+    label: 'Settings',
+    items: [
+      { title: 'Settings', href: '/dashboard/settings', icon: Settings },
+    ],
+  },
+];
+
+const recruiterMenuGroups: NavGroup[] = [
+  {
+    label: 'Command Center',
+    items: [
+      { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     ],
   },
   {
@@ -51,7 +86,6 @@ const menuGroups = [
     label: 'Workspace',
     items: [
       { title: 'Recruiter Board', href: '/dashboard/workspace', icon: Kanban },
-      { title: 'AI Copilot', href: '/dashboard/copilot', icon: Bot },
     ],
   },
   {
@@ -62,18 +96,24 @@ const menuGroups = [
     ],
   },
   {
-    label: 'Student Tools',
-    items: [
-      { title: 'Interview Center', href: '/dashboard/interview', icon: Mic },
-    ],
-  },
-  {
     label: 'Settings',
     items: [
       { title: 'Settings', href: '/dashboard/settings', icon: Settings },
     ],
   },
 ];
+
+function getMenuGroupsForUserType(userType: UserType | undefined): NavGroup[] {
+  switch (userType) {
+    case 'recruiter':
+      return recruiterMenuGroups;
+    case 'placement_officer':
+      return recruiterMenuGroups;
+    case 'student':
+    default:
+      return studentMenuGroups;
+  }
+}
 
 interface SidebarProps {
   isCollapsed?: boolean;
@@ -91,14 +131,17 @@ export function NavContent({
   const pathname = usePathname();
   const { user, logout } = useAuth();
 
+  const baseGroups = getMenuGroupsForUserType(user?.userType);
   const allGroups = [
-    ...menuGroups,
-    // Admin group only shown to admin users
-    ...((user as any)?.role === 'admin'
+    ...baseGroups,
+    ...(user?.role === 'admin' || user?.role === 'superadmin'
       ? [
           {
-            label: 'System',
-            items: [{ title: 'Admin Panel', href: '/dashboard/admin', icon: Shield }],
+            label: 'Admin Tools',
+            items: [
+              ...(user?.role === 'superadmin' ? [{ title: 'Super Admin', href: '/dashboard/superadmin', icon: Shield }] : []),
+              { title: 'Admin Panel', href: '/dashboard/admin', icon: Shield },
+            ],
           },
         ]
       : []),

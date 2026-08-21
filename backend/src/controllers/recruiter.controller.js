@@ -359,27 +359,32 @@ Do not make up facts. Reference only the candidate list provided.`;
         let reply = await callLLM(systemPrompt, message);
 
         if (!reply) {
-            // Fallback keyword-matching answer if LLM fails/is not configured
+            // Fallback data-driven answer if LLM fails/is not configured
             console.log('⚠️ LLM failed, using recruiter copilot fallback matching');
             const lowerMsg = message.toLowerCase();
-            
-            if (lowerMsg.includes('python')) {
-                const matches = candidates.filter(c => c.skills.some(s => s.name.toLowerCase() === 'python' && s.level === 'verified'));
-                reply = `Based on my local search, I found **${matches.length} candidates** with verified Python experience:\n\n` +
-                    matches.map(m => `• **${m.name}** (${m.role}) — Verified Python skill with ${m.evidenceScore}% evidence score.`).join('\n') +
-                    `\n\nWould you like me to schedule a technical round or check their GitHub details?`;
+
+            if (candidates.length === 0) {
+                reply = `You don't have any candidates in your pipeline yet. Add candidates to start using the AI Copilot for comparisons and insights.`;
             } else if (lowerMsg.includes('risk')) {
                 const matches = candidates.filter(c => c.riskIndicators.length > 0);
                 reply = `I flagged **${matches.length} candidates** with risk indicators in your pipeline:\n\n` +
                     matches.map(m => `• **${m.name}** (${m.role}) — ${m.riskIndicators.map(r => r.risk).join(', ')}`).join('\n') +
                     `\n\nI recommend verifying these claims in their next interview round.`;
-            } else if (lowerMsg.includes('compare') || lowerMsg.includes('arjun') || lowerMsg.includes('vikram')) {
-                reply = `Comparing **Arjun Mehta** and **Vikram Singh**:\n\n` +
-                    `• **Arjun Mehta** (Senior Backend Engineer): Evidence Score 87%, Hiring Readiness 82%. Strong Python/Django skills, but unverified AWS/Kubernetes depth.\n` +
-                    `• **Vikram Singh** (DevOps Engineer): Evidence Score 91%, Hiring Readiness 88%. Fully verified AWS/Kubernetes/Terraform, no risk indicators.\n\n` +
-                    `For infrastructure-heavy tasks, Vikram is the clear choice. For application logic development, Arjun fits better.`;
             } else {
-                reply = `Based on your pipeline, I found **${candidates.length} active candidates**. \n\n• **Arjun Mehta** leads the backend pool (87% evidence score).\n• **Vikram Singh** leads DevOps readiness (88% hiring readiness score).\n\nPlease let me know if you would like to filter by specific skills (e.g. Python, AWS) or see flagged risk profiles!`;
+                // Generic skill search
+                const skillKeywords = ['python', 'javascript', 'react', 'node', 'aws', 'docker', 'java', 'typescript'];
+                const matchedSkill = skillKeywords.find(s => lowerMsg.includes(s));
+                if (matchedSkill) {
+                    const matches = candidates.filter(c => c.skills.some(s => s.name.toLowerCase().includes(matchedSkill)));
+                    reply = `Found **${matches.length} candidates** matching "${matchedSkill}":\n\n` +
+                        matches.slice(0, 5).map(m => `• **${m.name}** (${m.role}) — Evidence Score: ${m.evidenceScore}%`).join('\n') +
+                        (matches.length > 5 ? `\n\n...and ${matches.length - 5} more.` : '');
+                } else {
+                    const topCandidates = [...candidates].sort((a, b) => b.hiringReadiness - a.hiringReadiness).slice(0, 3);
+                    reply = `You have **${candidates.length} candidates** in your pipeline. Top candidates by readiness:\n\n` +
+                        topCandidates.map(m => `• **${m.name}** (${m.role}) — Hiring Readiness: ${m.hiringReadiness}%`).join('\n') +
+                        `\n\nAsk me about specific skills, risk profiles, or comparisons.`;
+                }
             }
         }
 

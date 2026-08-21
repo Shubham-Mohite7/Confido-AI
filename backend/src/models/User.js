@@ -79,8 +79,15 @@ const userSchema = new mongoose.Schema(
         // Role-based access
         role: {
             type: String,
-            enum: ['user', 'admin'],
+            enum: ['user', 'admin', 'superadmin'],
             default: 'user',
+        },
+
+        // User type for product-level role separation
+        userType: {
+            type: String,
+            enum: ['student', 'recruiter', 'placement_officer'],
+            default: 'student',
         },
 
         // Email verification

@@ -13,6 +13,9 @@ COPY package*.json ./
 # Install dependencies
 RUN npm ci --only=production
 
+# Install pm2 globally
+RUN npm install pm2 -g
+
 # Copy source code
 COPY . .
 
@@ -26,5 +29,5 @@ EXPOSE 5000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:5000/health || exit 1
 
-# Start application
-CMD ["node", "src/server.js"]
+# Start application with PM2
+CMD ["pm2-runtime", "ecosystem.config.js"]

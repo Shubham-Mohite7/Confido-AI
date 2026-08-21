@@ -51,12 +51,12 @@ export default function InterviewIntelligencePage() {
   const interviews = candidates
     .filter(c => c.timeline.some(t => t.action.toLowerCase().includes('interview completed')))
     .map(c => {
-      const comm = c.hiringDimensions.find(d => d.dimension.toLowerCase().includes('communication'))?.score || 75;
-      const conf = c.hiringDimensions.find(d => d.dimension.toLowerCase().includes('authenticity'))?.score || 75;
-      const prob = c.hiringDimensions.find(d => d.dimension.toLowerCase().includes('problem solving'))?.score || 75;
-      const tech = c.hiringDimensions.find(d => d.dimension.toLowerCase().includes('technical'))?.score || 75;
-      const think = c.hiringDimensions.find(d => d.dimension.toLowerCase().includes('project quality'))?.score || 75;
-      const learn = c.hiringDimensions.find(d => d.dimension.toLowerCase().includes('learning velocity'))?.score || 75;
+      const comm = c.hiringDimensions.find(d => d.dimension.toLowerCase().includes('communication'))?.score ?? null;
+      const conf = c.hiringDimensions.find(d => d.dimension.toLowerCase().includes('authenticity'))?.score ?? null;
+      const prob = c.hiringDimensions.find(d => d.dimension.toLowerCase().includes('problem solving'))?.score ?? null;
+      const tech = c.hiringDimensions.find(d => d.dimension.toLowerCase().includes('technical'))?.score ?? null;
+      const think = c.hiringDimensions.find(d => d.dimension.toLowerCase().includes('project quality'))?.score ?? null;
+      const learn = c.hiringDimensions.find(d => d.dimension.toLowerCase().includes('learning velocity'))?.score ?? null;
 
       const event = c.timeline.find(t => t.action.toLowerCase().includes('interview completed'));
 
@@ -169,14 +169,19 @@ export default function InterviewIntelligencePage() {
                 {/* Right: Dimensional scores */}
                 <div className="space-y-3 border-l border-border pl-6 lg:pl-4">
                   <span className="text-2xs font-semibold text-muted-foreground uppercase tracking-wider block">Assessment Dimensions</span>
-                  {Object.entries(interview.dimensions).map(([key, score]) => (
+                  {Object.entries(interview.dimensions)
+                    .filter(([, score]) => score !== null)
+                    .map(([key, score]) => (
                     <ConfidenceScore
                       key={key}
-                      score={score}
+                      score={score as number}
                       label={key.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase())}
                       size="sm"
                     />
                   ))}
+                  {Object.values(interview.dimensions).every(s => s === null) && (
+                    <p className="text-xs text-muted-foreground">No dimension scores available</p>
+                  )}
                 </div>
               </div>
             </CardContent>

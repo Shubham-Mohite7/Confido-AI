@@ -14,7 +14,6 @@ const express = require('express');
 const { body } = require('express-validator');
 const { validate } = require('../middlewares/validator');
 const { protect } = require('../middlewares/auth');
-const { mockAuth } = require('../middlewares/mockAuth');
 const {
     register,
     login,

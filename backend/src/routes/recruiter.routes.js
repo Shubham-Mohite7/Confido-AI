@@ -14,7 +14,7 @@
  */
 
 const express = require('express');
-const { protect } = require('../middlewares/auth');
+const { protect, requireUserType } = require('../middlewares/auth');
 const {
     getCandidates,
     getCandidateById,
@@ -29,8 +29,9 @@ const {
 
 const router = express.Router();
 
-// Apply authorization check - protect routes
+// Apply authorization check - protect routes and require recruiter/placement_officer
 router.use(protect);
+router.use(requireUserType('recruiter', 'placement_officer'));
 
 router.get('/candidates', getCandidates);
 router.get('/candidates/:id', getCandidateById);

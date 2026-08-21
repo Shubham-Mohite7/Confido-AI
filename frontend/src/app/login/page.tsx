@@ -298,13 +298,9 @@ export default function LoginPage() {
           className="text-center text-xs text-muted-foreground mt-6"
         >
           By signing in, you agree to our{' '}
-          <Link href="/terms" className="underline hover:text-foreground">
-            Terms of Service
-          </Link>{' '}
+          <span className="underline">Terms of Service</span>{' '}
           and{' '}
-          <Link href="/privacy" className="underline hover:text-foreground">
-            Privacy Policy
-          </Link>
+          <span className="underline">Privacy Policy</span>
         </motion.p>
       </motion.div>
     </div>

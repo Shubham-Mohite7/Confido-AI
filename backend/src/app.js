@@ -15,6 +15,8 @@ const helmet = require('helmet');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
+const { RedisStore } = require('rate-limit-redis');
+const { getRedisClient } = require('./utils/redis');
 const config = require('./config/env');
 const requestLogger = require('./middlewares/requestLogger');
 const { errorHandler, notFoundHandler } = require('./middlewares/errorHandler');
@@ -25,6 +27,7 @@ const authRoutes = require('./routes/auth.routes');
 const resumeRoutes = require('./routes/resume.routes');
 const interviewRoutes = require('./routes/interview.routes');
 const adminRoutes = require('./routes/admin.routes');
+const superadminRoutes = require('./routes/superadmin.routes');
 const subscriptionRoutes = require('./routes/subscription.routes');
 const growthRoutes = require('./routes/growth.routes');
 const dashboardRoutes = require('./routes/dashboard.routes');
@@ -32,6 +35,10 @@ const coachRoutes = require('./routes/coach.routes');
 const jobMatchRoutes = require('./routes/jobMatch.routes');
 const recruiterRoutes = require('./routes/recruiter.routes');
 const intelligenceRoutes = require('./routes/intelligence.routes');
+const claimsRoutes = require('./routes/claims.routes');
+const verificationRoutes = require('./routes/verification.routes');
+const jobRoutes = require('./routes/job.routes');
+const applicationRoutes = require('./routes/application.routes');
 
 // Initialize Express app
 const app = express();
@@ -55,6 +62,9 @@ app.use(cookieParser());
 
 // General API rate limiter
 const apiLimiter = rateLimit({
+    store: new RedisStore({
+        sendCommand: (...args) => getRedisClient().sendCommand(args),
+    }),
     windowMs: config.rateLimit.windowMs,
     max: config.rateLimit.maxRequests,
     message: {
@@ -67,6 +77,10 @@ const apiLimiter = rateLimit({
 
 // Stricter rate limit for auth endpoints
 const authLimiter = rateLimit({
+    store: new RedisStore({
+        sendCommand: (...args) => getRedisClient().sendCommand(args),
+        prefix: 'rl:auth:'
+    }),
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 20, // 20 attempts per window
     message: {
@@ -112,13 +126,18 @@ app.use(`${API_BASE}/auth`, authLimiter, authRoutes);
 app.use(`${API_BASE}/resume`, resumeRoutes);
 app.use(`${API_BASE}/interview`, interviewRoutes);
 app.use(`${API_BASE}/admin`, adminRoutes);
+app.use(`${API_BASE}/superadmin`, superadminRoutes);
 app.use(`${API_BASE}/subscription`, subscriptionRoutes);
 app.use(`${API_BASE}/growth`, growthRoutes);
 app.use(`${API_BASE}/dashboard`, dashboardRoutes);
 app.use(`${API_BASE}/coach`, coachRoutes);
 app.use(`${API_BASE}/job-match`, jobMatchRoutes);
 app.use(`${API_BASE}/recruiter`, recruiterRoutes);
+app.use(`${API_BASE}/claims`, claimsRoutes);
+app.use(`${API_BASE}`, verificationRoutes); // verification uses /claims/:id/verify, /verification/:id, /evidence/:id
 app.use(`${API_BASE}`, intelligenceRoutes);
+app.use(`${API_BASE}/jobs`, jobRoutes);
+app.use(`${API_BASE}/applications`, applicationRoutes);
 
 // Welcome route
 app.get('/', (req, res) => {

@@ -137,8 +137,16 @@ const interviewSchema = new mongoose.Schema(
         // Interview Type (for 4-round mock interview feature)
         interviewType: {
             type: String,
-            enum: ['classic', '4-round-mock'],
+            enum: ['classic', '4-round-mock', 'claim-verification'],
             default: 'classic',
+        },
+
+        // For claim-verification type: references to the claims being tested
+        claimIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Claim' }],
+        verificationSessionRef: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'VerificationSession',
+            default: null,
         },
 
         // Interview Category (Sprint 3)

@@ -57,20 +57,24 @@ export default function ComparisonPage() {
     );
   }
 
-  // Find Arjun and Vikram, or fallback to first two candidates
-  const c1 = candidatesList.find(c => c.name.toLowerCase().includes('arjun')) || candidatesList[0];
-  const c2 = candidatesList.find(c => c.name.toLowerCase().includes('vikram')) || candidatesList[1];
+  const c1 = candidatesList[0];
+  const c2 = candidatesList[1];
 
-  const c1Tech = c1.hiringDimensions.find(d => d.dimension.toLowerCase().includes('technical'))?.score || 85;
-  const c2Tech = c2.hiringDimensions.find(d => d.dimension.toLowerCase().includes('technical'))?.score || 82;
-  const c1Comm = c1.hiringDimensions.find(d => d.dimension.toLowerCase().includes('communication'))?.score || 78;
-  const c2Comm = c2.hiringDimensions.find(d => d.dimension.toLowerCase().includes('communication'))?.score || 72;
-  const c1Prob = c1.hiringDimensions.find(d => d.dimension.toLowerCase().includes('problem solving'))?.score || 82;
-  const c2Prob = c2.hiringDimensions.find(d => d.dimension.toLowerCase().includes('problem solving'))?.score || 79;
-  const c1Learn = c1.hiringDimensions.find(d => d.dimension.toLowerCase().includes('learning'))?.score || 72;
-  const c2Learn = c2.hiringDimensions.find(d => d.dimension.toLowerCase().includes('learning'))?.score || 85;
-  const c1Auth = c1.hiringDimensions.find(d => d.dimension.toLowerCase().includes('authenticity'))?.score || 91;
-  const c2Auth = c2.hiringDimensions.find(d => d.dimension.toLowerCase().includes('authenticity'))?.score || 96;
+  const getDimensionScore = (candidate: any, keyword: string): number | null => {
+    const dim = candidate.hiringDimensions?.find((d: any) => d.dimension.toLowerCase().includes(keyword));
+    return dim ? dim.score : null;
+  };
+
+  const c1Tech = getDimensionScore(c1, 'technical');
+  const c2Tech = getDimensionScore(c2, 'technical');
+  const c1Comm = getDimensionScore(c1, 'communication');
+  const c2Comm = getDimensionScore(c2, 'communication');
+  const c1Prob = getDimensionScore(c1, 'problem solving');
+  const c2Prob = getDimensionScore(c2, 'problem solving');
+  const c1Learn = getDimensionScore(c1, 'learning');
+  const c2Learn = getDimensionScore(c2, 'learning');
+  const c1Auth = getDimensionScore(c1, 'authenticity');
+  const c2Auth = getDimensionScore(c2, 'authenticity');
 
   const c1Risk = c1.riskIndicators.length * 10;
   const c2Risk = c2.riskIndicators.length * 10;

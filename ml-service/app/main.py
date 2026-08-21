@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from app.models.schemas import (
     ResumeRequest,
-    ATSAnalysisResponse,
+    ClaimExtractionResponse,
     HealthResponse,
     InterviewAnswerRequest,
     InterviewAnswerResponse,
@@ -12,6 +12,7 @@ from app.models.schemas import (
     ResumeContextRequest,
     ResumeContextResponse,
     QuestionGenerationRequest,
+    QuestionGenerationResponse,
     StructuredResumeParseRequest,
     StructuredResumeParseResponse,
     SemanticMatchRequest,
@@ -67,30 +68,28 @@ async def health_check():
 # Resume Analysis Endpoints
 # ============================================================
 
-@app.post("/analyze", response_model=ATSAnalysisResponse)
+@app.post("/analyze", response_model=ClaimExtractionResponse)
 async def analyze_resume(request: ResumeRequest):
     try:
-        if not request.resume_text or not request.job_description:
-            raise HTTPException(status_code=400, detail="Resume text and Job Description are required")
+        if not request.resume_text:
+            raise HTTPException(status_code=400, detail="Resume text is required")
             
-        result = ats_analyzer.analyze(request.resume_text, request.job_description)
-        
-        # Enhance with LLM suggestions if available
-        suggestions = None
+        claims = []
         if is_llm_available():
             try:
-                suggestions = generate_resume_suggestions(
-                    resume_text=request.resume_text,
-                    job_description=request.job_description,
-                    ats_score=result.get("score", 0),
-                    matched_keywords=result.get("matched_keywords", []),
-                    missing_keywords=result.get("missing_keywords", [])
-                )
+                # We reuse the resume_context_extractor to pull out skills/projects, and format them as claims
+                context = extract_resume_context(request.resume_text)
+                
+                for skill in context.get("skills", []):
+                    claims.append({"type": "Skill", "value": skill, "context": "Extracted from resume"})
+                for project in context.get("projects", []):
+                    claims.append({"type": "Project", "value": project.get("name", "Unknown Project"), "context": project.get("description", "")})
+                for achievement in context.get("achievements", []):
+                    claims.append({"type": "Experience", "value": achievement, "context": "Extracted achievement"})
             except Exception as e:
-                logger.warning(f"LLM resume suggestions failed: {e}")
+                logger.warning(f"LLM claims extraction failed: {e}")
         
-        result["suggestions"] = suggestions
-        return result
+        return {"claims": claims}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

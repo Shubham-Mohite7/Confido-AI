@@ -21,7 +21,7 @@ const analyzeAts = async (req, res, next) => {
             throw new ApiError(400, 'Please provide resumeId and targetRole');
         }
 
-        const resume = await Resume.findById(resumeId);
+        const resume = await Resume.findOne({ _id: resumeId, user: req.user._id });
         if (!resume) throw new ApiError(404, 'Resume not found');
 
         let jobRole = await JobRole.findOne({ title: targetRole });
@@ -126,10 +126,10 @@ const getResumeHistory = async (req, res, next) => {
 
         // If timeline doc is empty, compile it from version records dynamically
         const scores = timeline?.scores || versions.map(v => ({
-            readinessScore: v.readinessScore || 70,
-            atsScore: v.atsScore || 65,
-            githubScore: v.githubSnapshot?.githubScore || 60,
-            projectsScore: v.categoryScores?.projects || 70,
+            readinessScore: v.readinessScore ?? null,
+            atsScore: v.atsScore ?? null,
+            githubScore: v.githubSnapshot?.githubScore ?? null,
+            projectsScore: v.categoryScores?.projects ?? null,
             timestamp: v.createdAt
         }));
 
@@ -150,7 +150,7 @@ const getResumeHistory = async (req, res, next) => {
  */
 const getResumeVersion = async (req, res, next) => {
     try {
-        const snapshot = await ResumeVersion.findById(req.params.id);
+        const snapshot = await ResumeVersion.findOne({ _id: req.params.id, user: req.user._id });
         if (!snapshot) throw new ApiError(404, 'Version snapshot not found');
 
         res.status(200).json({

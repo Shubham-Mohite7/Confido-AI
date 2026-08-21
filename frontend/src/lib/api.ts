@@ -105,20 +105,17 @@ api.interceptors.response.use(
   async (error: AxiosError) => {
     const status = error.response?.status;
 
-    // Auth checks disabled for testing
-    // Handle authentication errors
-    // if (status === 401 || status === 403) {
-    //   // Clear CSRF token
-    //   setCsrfToken(null);
-    //
-    //   // Don't redirect if already on auth pages
-    //   if (typeof window !== 'undefined' &&
-    //       !window.location.pathname.startsWith('/login') &&
-    //       !window.location.pathname.startsWith('/register')) {
-    //     // Dispatch custom event for auth context to handle
-    //     window.dispatchEvent(new CustomEvent('auth:unauthorized'));
-    //   }
-    // }
+    if (status === 401 || status === 403) {
+      setCsrfToken(null);
+
+      if (typeof window !== 'undefined' &&
+          !window.location.pathname.startsWith('/login') &&
+          !window.location.pathname.startsWith('/register') &&
+          !window.location.pathname.startsWith('/forgot-password') &&
+          !window.location.pathname.startsWith('/reset-password')) {
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+      }
+    }
 
     // Handle rate limiting from server
     if (status === 429) {
@@ -144,7 +141,8 @@ export interface User {
   targetRole?: string | null;
   experienceYears?: number;
   isEmailVerified?: boolean;
-  role?: 'user' | 'admin';
+  role?: 'user' | 'admin' | 'superadmin';
+  userType?: 'student' | 'recruiter' | 'placement_officer';
   profileCompleteness: number;
   hasUploadedResume?: boolean;
   subscription?: { plan: string };
@@ -491,6 +489,16 @@ export const adminApi = {
 
   toggleUserStatus: (userId: string) =>
     api.put<ApiResponse<any>>(`/admin/users/${userId}/toggle-status`),
+};
+
+// SUPER ADMIN API
+export const superAdminApi = {
+    getHealth: () => 
+        api.get<ApiResponse<any>>('/superadmin/health'),
+    updateUserRole: (userId: string, role: string) => 
+        api.put<ApiResponse<any>>(`/superadmin/users/${userId}/role`, { role }),
+    clearCache: (pattern: string) => 
+        api.post<ApiResponse<any>>('/superadmin/cache/clear', { pattern }),
 };
 
 // ============================================================================
@@ -1094,3 +1102,199 @@ export const interviewApi = {
 };
 
 export default api;
+export interface Claim {
+  _id: string;
+  candidate: string;
+  source: 'Resume Upload' | 'GitHub Readme' | 'Manual Entry' | 'LinkedIn';
+  sourceRef?: string;
+  type: 'Skill' | 'Experience' | 'Education' | 'Project';
+  value: string;
+  context?: string;
+  status: 'unverified' | 'verifying' | 'verified' | 'refuted';
+  verificationMethod?: string | null;
+  activeSessionId?: string | null;
+  lastVerifiedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const claimsApi = {
+  getMyClaims: () => api.get<ApiResponse<{ claims: Claim[] }>>('/claims/me'),
+  getCandidateClaims: (candidateId: string) =>
+    api.get<ApiResponse<{ claims: Claim[] }>>(`/claims/candidate/${candidateId}`),
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PHASE 4: VERIFICATION TYPES & API
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface StructuredEvaluation {
+  technical_correctness: number;
+  depth: number;
+  specificity: number;
+  reasoning: number;
+  consistency: number;
+  evidence_strength: number;
+  overall_score: number;
+  supported_claims: string[];
+  unsupported_claims: string[];
+  contradictions: string[];
+  notes: string[];
+  evaluationMethod: 'llm' | 'local_heuristic' | 'hybrid';
+}
+
+export interface Evidence {
+  _id: string;
+  candidate: string;
+  claim: string;
+  capability?: string;
+  sourceMechanism: string;
+  verificationMethod: string;
+  verificationSessionRef?: string;
+  interviewRef?: string;
+  structuredEvaluation: StructuredEvaluation;
+  evidenceScore: number;
+  confidenceContribution: number;
+  evaluatorMetadata: {
+    modelProvider: string;
+    modelName?: string;
+    evaluatedAt: string;
+    policyVersion: string;
+  };
+  createdAt: string;
+}
+
+export interface VerificationQuestion {
+  id: string;
+  questionText: string;
+  expectedConcepts: string[];
+  questionOrder: number;
+  isFollowUp: boolean;
+}
+
+export interface VerificationSession {
+  _id: string;
+  verificationMethod: string;
+  strategyRationale: string;
+  status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'expired';
+  questions: VerificationQuestion[];
+  answeredCount: number;
+  totalQuestions: number;
+  expiresAt: string;
+  startedAt: string;
+  completedAt?: string;
+}
+
+export interface VerificationNode {
+  verificationStatus: 'UNVERIFIED' | 'PARTIALLY_VERIFIED' | 'VERIFIED' | 'CONTRADICTED';
+  confidenceScore: number;
+  lastEvaluatedAt?: string;
+}
+
+export const verificationApi = {
+  getClaim: (claimId: string) =>
+    api.get<ApiResponse<{
+      claim: Claim;
+      evidenceCount: number;
+      evidenceSummary: Partial<Evidence>[];
+      verificationNode: VerificationNode | null;
+    }>>(`/claims/${claimId}`),
+
+  getClaimEvidence: (claimId: string) =>
+    api.get<ApiResponse<{ evidence: Evidence[] }>>(`/claims/${claimId}/evidence`),
+
+  initiateClaim: (claimId: string) =>
+    api.post<ApiResponse<{
+      session: VerificationSession;
+      claim: { _id: string; value: string; status: string };
+    }>>(`/claims/${claimId}/verify`),
+
+  getSession: (sessionId: string) =>
+    api.get<ApiResponse<{ session: VerificationSession }>>(`/verification/${sessionId}`),
+
+  submitAnswer: (sessionId: string, questionId: string, answerText: string) =>
+    api.post<ApiResponse<{ answeredCount: number; totalQuestions: number; isComplete: boolean }>>(
+      `/verification/${sessionId}/answer`,
+      { questionId, answerText }
+    ),
+
+  completeSession: (sessionId: string) =>
+    api.post<ApiResponse<{
+      evidence: Partial<Evidence>;
+      verificationStatus: string;
+      confidenceScore: number;
+      claimStatus: string;
+    }>>(`/verification/${sessionId}/complete`),
+
+  getEvidence: (evidenceId: string) =>
+    api.get<ApiResponse<{ evidence: Evidence }>>(`/evidence/${evidenceId}`),
+
+  getCandidateEvidenceForRecruiter: (candidateId: string) =>
+    api.get<ApiResponse<{ evidence: Partial<Evidence>[]; verificationNodes: any[] }>>(
+      `/evidence/candidate/${candidateId}`
+    ),
+};
+
+export interface JobRequirement {
+  skill: string;
+  type: 'REQUIRED' | 'PREFERRED';
+  status?: string; // used for match preview
+  evidenceScore?: number;
+}
+
+export interface Job {
+  _id: string;
+  organization: string | any;
+  title: string;
+  description: string;
+  status: 'DRAFT' | 'PUBLISHED' | 'PAUSED' | 'CLOSED';
+  requirements: JobRequirement[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApplicationTimelineEvent {
+  eventType: string;
+  timestamp: string;
+  actor: string;
+  metadata?: any;
+  summary: string;
+}
+
+export interface VerificationRequest {
+  skill: string;
+  requestedAt: string;
+  status: 'PENDING' | 'INITIATED' | 'COMPLETED' | 'CANCELLED';
+  verificationSessionId?: string;
+  completedAt?: string;
+}
+
+export interface Application {
+  _id: string;
+  job: string | Job;
+  candidate: string | User;
+  organization: string | any;
+  status: 'APPLIED' | 'SCREENING' | 'VERIFICATION_REQUESTED' | 'INTERVIEW' | 'OFFER' | 'REJECTED';
+  initialMatchSnapshot: any;
+  currentMatchSnapshot: any;
+  timeline: ApplicationTimelineEvent[];
+  verificationRequests: VerificationRequest[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const jobApi = {
+  create: (data: Partial<Job>) => api.post<ApiResponse<{ job: Job }>>('/jobs', data),
+  getAll: (params?: any) => api.get<ApiResponse<{ jobs: Job[] }>>('/jobs', { params }),
+  getById: (id: string) => api.get<ApiResponse<{ job: Job; matchPreview?: any }>>(`/jobs/${id}`),
+  updateStatus: (id: string, status: string) => api.patch<ApiResponse<{ job: Job }>>(`/jobs/${id}/status`, { status }),
+  apply: (id: string) => api.post<ApiResponse<{ application: Application }>>(`/jobs/${id}/applications`),
+  getApplications: (id: string) => api.get<ApiResponse<{ applications: Application[]; count: number }>>(`/jobs/${id}/applications`),
+};
+
+export const applicationApi = {
+  getMyApplications: () => api.get<ApiResponse<{ applications: Application[]; count: number }>>('/applications/my-applications'),
+  updateStatus: (id: string, status: string) => api.patch<ApiResponse<{ application: Application }>>(`/applications/${id}/status`, { status }),
+  requestVerification: (id: string, skill: string) => api.post<ApiResponse<{ application: Application }>>(`/applications/${id}/verification-request`, { skill }),
+};
+

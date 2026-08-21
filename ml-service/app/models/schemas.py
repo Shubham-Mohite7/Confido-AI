@@ -5,12 +5,13 @@ class ResumeRequest(BaseModel):
     resume_text: str
     job_description: str
 
-class ATSAnalysisResponse(BaseModel):
-    score: float
-    missing_keywords: List[str]
-    matched_keywords: List[str]
-    summary: Optional[str] = None
-    suggestions: Optional[Dict] = None  # LLM-powered resume suggestions
+class Claim(BaseModel):
+    type: str # 'Skill', 'Experience', 'Education', 'Project'
+    value: str
+    context: Optional[str] = None
+
+class ClaimExtractionResponse(BaseModel):
+    claims: List[Claim]
 
 class HealthResponse(BaseModel):
     status: str

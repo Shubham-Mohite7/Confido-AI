@@ -189,7 +189,7 @@ def _parse_with_rules(resume_text: str) -> Dict:
 
     # Skills matching
     for keyword in TECHNICAL_KEYWORDS:
-        regex = new RegExp = re.compile(rf'\b{re.escape(keyword)}\b', re.IGNORECASE)
+        regex = re.compile(rf'\b{re.escape(keyword)}\b', re.IGNORECASE)
         if regex.search(resume_text):
             parsed["skills"].append(keyword)
 

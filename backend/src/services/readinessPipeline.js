@@ -85,8 +85,8 @@ const _runLocalFallbackParser = (resumeText) => {
  * @returns {Promise<Object>} - Unified PlacementReadiness document
  */
 const runPlacementReadinessPipeline = async (userId, resumeId, targetRoleTitle) => {
-    // 1. Load Resume and User
-    const resume = await Resume.findById(resumeId);
+    // 1. Load Resume and User — enforce ownership
+    const resume = await Resume.findOne({ _id: resumeId, user: userId });
     if (!resume) throw new ApiError(404, 'Resume file not found');
 
     const user = await User.findById(userId);

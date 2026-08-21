@@ -9,8 +9,11 @@
  */
 
 const fs = require('fs');
+const axios = require('axios');
+const config = require('../config/env');
 const Resume = require('../models/Resume');
 const User = require('../models/User');
+const Claim = require('../models/Claim');
 const { parseResume } = require('../utils/resumeParser');
 const { ApiError } = require('../middlewares/errorHandler');
 const { runPlacementReadinessPipeline } = require('../services/readinessPipeline');
@@ -78,7 +81,31 @@ const uploadResume = async (req, res, next) => {
             },
         });
 
-        // Valid place to trigger async analysis (RabbitMQ/Job Queue in production)
+        // 5. Trigger async analysis to extract Claims
+        (async () => {
+            try {
+                const response = await axios.post(`${config.mlService.url}/analyze`, {
+                    resume_text: extractedText,
+                    job_description: "" // Keep this for backwards compatibility if needed, though we removed it from ML schema
+                });
+                
+                const claims = response.data.claims;
+                if (claims && claims.length > 0) {
+                    const claimDocs = claims.map(c => ({
+                        candidate: req.user._id,
+                        source: 'Resume Upload',
+                        sourceRef: resume._id,
+                        type: c.type,
+                        value: c.value,
+                        context: c.context,
+                        status: 'unverified'
+                    }));
+                    await Claim.insertMany(claimDocs);
+                }
+            } catch (err) {
+                console.error('Failed to extract claims from resume:', err.message);
+            }
+        })();
     } catch (error) {
         next(error);
     }

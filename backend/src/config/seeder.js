@@ -1,10 +1,4 @@
-const Candidate = require('../models/Candidate');
-const HiringAnalytics = require('../models/HiringAnalytics');
-const PlacementIntelligence = require('../models/PlacementIntelligence');
-const EvidenceSummary = require('../models/EvidenceSummary');
 const JobRole = require('../models/JobRole');
-
-const DEFAULT_RECRUITER = '000000000000000000000000';
 
 const seedDatabase = async () => {
     try {
