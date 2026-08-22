@@ -29,12 +29,14 @@ import {
 } from 'lucide-react';
 
 const STATUS_COLORS: Record<string, string> = {
-  'New': 'bg-evidence-collected/10 text-evidence-collected border-evidence-collected/20',
-  'Screening': 'bg-evidence-review/10 text-evidence-review border-evidence-review/20',
-  'Interview': 'bg-primary/10 text-primary border-primary/20',
-  'Offer': 'bg-evidence-verified/10 text-evidence-verified border-evidence-verified/20',
-  'Hired': 'bg-evidence-verified/15 text-evidence-verified border-evidence-verified/25',
-  'Rejected': 'bg-evidence-risk/10 text-evidence-risk border-evidence-risk/20',
+  'APPLIED': 'bg-evidence-collected/10 text-evidence-collected border-evidence-collected/20',
+  'SCREENING': 'bg-evidence-review/10 text-evidence-review border-evidence-review/20',
+  'ASSESSMENT': 'bg-evidence-review/10 text-evidence-review border-evidence-review/20',
+  'INTERVIEW': 'bg-primary/10 text-primary border-primary/20',
+  'SHORTLISTED': 'bg-primary/10 text-primary border-primary/20',
+  'OFFER': 'bg-evidence-verified/10 text-evidence-verified border-evidence-verified/20',
+  'HIRED': 'bg-evidence-verified/15 text-evidence-verified border-evidence-verified/25',
+  'REJECTED': 'bg-evidence-risk/10 text-evidence-risk border-evidence-risk/20',
 };
 
 export default function CandidatesPage() {

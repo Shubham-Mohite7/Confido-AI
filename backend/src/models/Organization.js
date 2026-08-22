@@ -22,6 +22,16 @@ const organizationSchema = new mongoose.Schema(
             trim: true,
             default: null,
         },
+        organizationType: {
+            type: String,
+            enum: ['COMPANY', 'COLLEGE'],
+            default: 'COMPANY'
+        },
+        domain: {
+            type: String,
+            trim: true,
+            default: null
+        },
         recruiters: [{
             type: mongoose.Schema.Types.ObjectId,
             ref: 'User'

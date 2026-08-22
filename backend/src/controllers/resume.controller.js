@@ -243,7 +243,11 @@ const resolveTargetUserId = (req) => {
     const reqUserIdStr = req.user._id.toString();
     const candidateIdStr = candidateId.toString();
 
-    if (candidateIdStr !== reqUserIdStr && req.user.role !== 'admin' && req.user.role !== 'recruiter') {
+    // Allow access if: same user, admin/superadmin role, or recruiter/placement_officer userType
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
+    const isRecruiter = req.user.userType === 'recruiter' || req.user.userType === 'placement_officer';
+
+    if (candidateIdStr !== reqUserIdStr && !isAdmin && !isRecruiter) {
         throw new ApiError(403, 'Forbidden: You do not have permission to access another user\'s data');
     }
     return candidateId;

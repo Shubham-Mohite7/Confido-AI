@@ -59,6 +59,16 @@ const applicationSchema = new mongoose.Schema(
             ref: 'Organization',
             required: [true, 'Organization reference is required']
         },
+        college: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Organization',
+            default: null
+        },
+        drive: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'PlacementDrive',
+            default: null
+        },
         status: {
             type: String,
             enum: ['SUBMITTING', 'APPLIED', 'SCREENING', 'ASSESSMENT', 'INTERVIEW', 'SHORTLISTED', 'OFFER', 'HIRED', 'REJECTED', 'WITHDRAWN', 'FAILED'],
@@ -93,6 +103,8 @@ const applicationSchema = new mongoose.Schema(
 // Indexes
 applicationSchema.index({ job: 1, candidate: 1 }, { unique: true }); // Prevent duplicate applications
 applicationSchema.index({ organization: 1 });
+applicationSchema.index({ college: 1 });
+applicationSchema.index({ drive: 1 });
 applicationSchema.index({ status: 1 });
 applicationSchema.index({ candidate: 1 });
 

@@ -39,6 +39,7 @@ const claimsRoutes = require('./routes/claims.routes');
 const verificationRoutes = require('./routes/verification.routes');
 const jobRoutes = require('./routes/job.routes');
 const applicationRoutes = require('./routes/application.routes');
+const collegeRoutes = require('./routes/college.routes');
 
 // Initialize Express app
 const app = express();
@@ -60,11 +61,26 @@ app.use(cookieParser());
 // RATE LIMITING
 // ============================================================
 
+// Build rate limiter store — use Redis if available, fall back to in-memory
+let rateLimitStore;
+let authRateLimitStore;
+try {
+    const client = getRedisClient();
+    if (client) {
+        rateLimitStore = new RedisStore({
+            sendCommand: (...args) => client.sendCommand(args),
+        });
+        authRateLimitStore = new RedisStore({
+            sendCommand: (...args) => client.sendCommand(args),
+            prefix: 'rl:auth:'
+        });
+    }
+} catch (err) {
+    console.warn('Redis unavailable for rate limiting, using in-memory store');
+}
+
 // General API rate limiter
-const apiLimiter = rateLimit({
-    store: new RedisStore({
-        sendCommand: (...args) => getRedisClient().sendCommand(args),
-    }),
+const apiLimiterOpts = {
     windowMs: config.rateLimit.windowMs,
     max: config.rateLimit.maxRequests,
     message: {
@@ -73,14 +89,13 @@ const apiLimiter = rateLimit({
     },
     standardHeaders: true,
     legacyHeaders: false,
-});
+};
+if (rateLimitStore) apiLimiterOpts.store = rateLimitStore;
+
+const apiLimiter = rateLimit(apiLimiterOpts);
 
 // Stricter rate limit for auth endpoints
-const authLimiter = rateLimit({
-    store: new RedisStore({
-        sendCommand: (...args) => getRedisClient().sendCommand(args),
-        prefix: 'rl:auth:'
-    }),
+const authLimiterOpts = {
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 20, // 20 attempts per window
     message: {
@@ -89,7 +104,10 @@ const authLimiter = rateLimit({
     },
     standardHeaders: true,
     legacyHeaders: false,
-});
+};
+if (authRateLimitStore) authLimiterOpts.store = authRateLimitStore;
+
+const authLimiter = rateLimit(authLimiterOpts);
 
 // Apply rate limiting to API routes
 app.use('/api/', apiLimiter);
@@ -138,6 +156,7 @@ app.use(`${API_BASE}`, verificationRoutes); // verification uses /claims/:id/ver
 app.use(`${API_BASE}`, intelligenceRoutes);
 app.use(`${API_BASE}/jobs`, jobRoutes);
 app.use(`${API_BASE}/applications`, applicationRoutes);
+app.use(`${API_BASE}/college`, collegeRoutes);
 
 // Welcome route
 app.get('/', (req, res) => {

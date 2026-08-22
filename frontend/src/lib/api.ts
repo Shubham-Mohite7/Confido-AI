@@ -752,65 +752,71 @@ export const jobMatchApi = {
 
 export interface CandidateSkill {
   name: string;
+  type: string;
+  status: 'VERIFIED' | 'PARTIALLY_VERIFIED' | 'CLAIMED' | 'MISSING' | 'CONTRADICTED';
   confidence: number;
-  sources: string[];
-  level: 'verified' | 'collected' | 'review' | 'risk';
-  reasoning: string;
+  source: string;
 }
 
-export interface CandidateHiringDimension {
-  dimension: string;
-  score: number;
-  reasoning: string;
+export interface CandidateApplication {
+  _id: string;
+  jobTitle: string;
+  status: string;
+  matchScore: number;
+  appliedAt: string;
 }
 
-export interface CandidateRiskIndicator {
-  risk: string;
-  severity: 'low' | 'medium' | 'high';
-  detail: string;
+export interface MatchRequirement {
+  skill: string;
+  type: 'REQUIRED' | 'PREFERRED';
+  status: 'VERIFIED' | 'PARTIALLY_VERIFIED' | 'CLAIMED' | 'MISSING' | 'CONTRADICTED';
+  evidenceScore: number;
+  verificationConfidence: number;
+}
+
+export interface CandidateVerificationNode {
+  claimValue: string;
+  claimType: string;
+  status: 'VERIFIED' | 'PARTIALLY_VERIFIED' | 'UNVERIFIED' | 'CONTRADICTED';
+  confidence: number;
 }
 
 export interface CandidateTimelineEvent {
-  date: string;
-  action: string;
-  detail: string;
-  timestamp?: string;
-}
-
-export interface CandidateNote {
-  text: string;
-  author: string;
-  createdAt: string;
+  eventType: string;
+  summary: string;
+  timestamp: string;
+  metadata?: Record<string, unknown>;
 }
 
 export interface Candidate {
-  id: string;
-  _id?: string;
+  _id: string;
   name: string;
   role: string;
   email: string;
-  phone?: string;
-  location?: string;
   experience?: string;
-  status: 'New' | 'Screening' | 'Interview' | 'Offer' | 'Hired' | 'Rejected';
+  status: string;
   evidenceScore: number;
   hiringReadiness: number;
-  authenticityScore: number;
   summary?: string;
   skills: CandidateSkill[];
-  hiringDimensions: CandidateHiringDimension[];
-  riskIndicators: CandidateRiskIndicator[];
+  applications: CandidateApplication[];
+  matchRequirements?: MatchRequirement[];
+  verificationNodes?: CandidateVerificationNode[];
+  evidence?: Array<{
+    claim: string;
+    sourceMechanism: string;
+    evidenceScore: number;
+    confidenceContribution: number;
+    createdAt: string;
+    structuredEvaluation?: {
+      supported_claims?: string[];
+      evaluationMethod?: string;
+    };
+    evaluatorMetadata?: {
+      evaluatedAt?: string;
+    };
+  }>;
   timeline: CandidateTimelineEvent[];
-  sources: {
-    resume: boolean;
-    github: boolean;
-    interview: boolean;
-    assessment: boolean;
-    linkedin: boolean;
-  };
-  notes: CandidateNote[];
-  createdAt?: string;
-  updatedAt?: string;
 }
 
 export const recruiterApi = {
@@ -820,19 +826,8 @@ export const recruiterApi = {
   getCandidateById: (id: string) =>
     api.get<ApiResponse<{ candidate: Candidate }>>(`/recruiter/candidates/${id}`),
 
-  createCandidate: (data: {
-    name: string;
-    role: string;
-    email: string;
-    phone?: string;
-    location?: string;
-    experience?: string;
-    skills?: string[];
-    status?: string;
-  }) => api.post<ApiResponse<{ candidate: Candidate }>>('/recruiter/candidates', data),
-
   addCandidateNote: (id: string, text: string) =>
-    api.post<ApiResponse<{ candidate: Candidate }>>(`/recruiter/candidates/${id}/notes`, { text }),
+    api.post<ApiResponse<{ message: string }>>(`/recruiter/candidates/${id}/notes`, { text }),
 
   getWorkspacePipeline: () =>
     api.get<ApiResponse<{
@@ -1296,5 +1291,77 @@ export const applicationApi = {
   getMyApplications: () => api.get<ApiResponse<{ applications: Application[]; count: number }>>('/applications/my-applications'),
   updateStatus: (id: string, status: string) => api.patch<ApiResponse<{ application: Application }>>(`/applications/${id}/status`, { status }),
   requestVerification: (id: string, skill: string) => api.post<ApiResponse<{ application: Application }>>(`/applications/${id}/verification-request`, { skill }),
+};
+
+// ==========================================
+// COLLEGE OPERATIONS API (Phase 6)
+// ==========================================
+
+export interface StudentMembership {
+  _id: string;
+  student: User;
+  college: string;
+  cohort: any;
+  department: string;
+  graduationYear: number;
+  cgpa: number;
+  activeArrears: number;
+  status: 'ACTIVE' | 'INACTIVE' | 'GRADUATED' | 'SUSPENDED';
+  joinedAt: string;
+}
+
+export interface Cohort {
+  _id: string;
+  college: string;
+  name: string;
+  graduationYear: number;
+  department: string;
+  program: string;
+  status: 'ACTIVE' | 'INACTIVE';
+}
+
+export interface PlacementDrive {
+  _id: string;
+  college: string;
+  company: {
+    _id: string;
+    name: string;
+    logo?: string;
+  };
+  name: string;
+  jobs: Job[];
+  eligibilityRules: {
+    cgpa?: number;
+    maxArrears?: number;
+    allowedDepartments?: string[];
+    graduationYears?: number[];
+  };
+  dates: {
+    registrationOpens: string;
+    registrationCloses: string;
+    assessment?: string;
+    interview?: string;
+    result?: string;
+  };
+  status: 'DRAFT' | 'OPEN' | 'CLOSED' | 'COMPLETED' | 'CANCELLED';
+  createdAt: string;
+}
+
+export const collegeApi = {
+  getDashboardMetrics: () => api.get<ApiResponse<any>>('/college/dashboard'),
+  
+  getStudents: () => api.get<ApiResponse<{ students: StudentMembership[] }>>('/college/students'),
+  
+  getCohorts: () => api.get<ApiResponse<{ cohorts: Cohort[] }>>('/college/cohorts'),
+  
+  getDrives: () => api.get<ApiResponse<{ drives: PlacementDrive[] }>>('/college/drives'),
+  
+  getDrive: (id: string) => api.get<ApiResponse<{ drive: PlacementDrive }>>(`/college/drives/${id}`),
+  
+  createDrive: (data: Partial<PlacementDrive>) => api.post<ApiResponse<{ drive: PlacementDrive }>>('/college/drives', data),
+  
+  publishDrive: (id: string) => api.post<ApiResponse<{ drive: PlacementDrive }>>(`/college/drives/${id}/publish`),
+  
+  getApplications: () => api.get<ApiResponse<{ applications: Application[] }>>('/college/applications'),
 };
 

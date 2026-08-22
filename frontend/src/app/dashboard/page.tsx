@@ -34,11 +34,11 @@ import {
 } from 'lucide-react';
 
 const PIPELINE_META = [
-  { label: 'New', color: 'bg-evidence-collected/10 text-evidence-collected border-evidence-collected/20' },
-  { label: 'Screening', color: 'bg-evidence-review/10 text-evidence-review border-evidence-review/20' },
-  { label: 'Interview', color: 'bg-primary/10 text-primary border-primary/20' },
-  { label: 'Offer', color: 'bg-evidence-verified/10 text-evidence-verified border-evidence-verified/20' },
-  { label: 'Hired', color: 'bg-evidence-verified/15 text-evidence-verified border-evidence-verified/25' },
+  { label: 'Applied', statuses: ['APPLIED'], color: 'bg-evidence-collected/10 text-evidence-collected border-evidence-collected/20' },
+  { label: 'Screening', statuses: ['SCREENING', 'ASSESSMENT'], color: 'bg-evidence-review/10 text-evidence-review border-evidence-review/20' },
+  { label: 'Interview', statuses: ['INTERVIEW', 'SHORTLISTED'], color: 'bg-primary/10 text-primary border-primary/20' },
+  { label: 'Offer', statuses: ['OFFER'], color: 'bg-evidence-verified/10 text-evidence-verified border-evidence-verified/20' },
+  { label: 'Hired', statuses: ['HIRED'], color: 'bg-evidence-verified/15 text-evidence-verified border-evidence-verified/25' },
 ];
 
 export default function DashboardPage() {
@@ -82,10 +82,10 @@ export default function DashboardPage() {
         <EmptyState
           icon={Users}
           title="No candidates in pipeline"
-          description="Add your first candidate to start tracking verification intelligence."
+          description="Publish jobs to receive applications from students with evidence-backed profiles."
           action={{
-            label: "Add Candidate",
-            href: "/dashboard/candidates"
+            label: "Create Job",
+            href: "/dashboard/jobs/new"
           }}
         />
       </div>
@@ -94,7 +94,7 @@ export default function DashboardPage() {
 
   // Calculate stage counts dynamically
   const pipelineStages = PIPELINE_META.map(meta => {
-    const count = candidates.filter(c => c.status.toLowerCase() === meta.label.toLowerCase()).length;
+    const count = candidates.filter(c => meta.statuses.includes(c.status)).length;
     return {
       label: meta.label,
       count,
@@ -102,33 +102,32 @@ export default function DashboardPage() {
     };
   });
 
-  // Calculate recent activity dynamically from candidate timelines
+  // Calculate recent activity from applications
   const recentActivities = candidates
-    .flatMap(c => 
-      c.timeline.map((t, idx) => ({
+    .flatMap(c =>
+      (c.applications || []).map((app, idx) => ({
         id: `${c._id}-${idx}`,
         candidate: c.name,
-        action: t.action,
-        detail: t.detail,
-        time: t.date,
-        timestamp: t.timestamp ? new Date(t.timestamp).getTime() : 0,
-        icon: t.action.toLowerCase().includes('risk') || t.action.toLowerCase().includes('flag') ? AlertTriangle :
-              t.action.toLowerCase().includes('interview') ? MessageSquare :
-              t.action.toLowerCase().includes('github') || t.action.toLowerCase().includes('verify') ? ShieldCheck :
-              t.action.toLowerCase().includes('add') ? UserPlus : CheckCircle2
+        action: `Applied for ${app.jobTitle}`,
+        detail: `Match: ${app.matchScore}%`,
+        time: app.appliedAt ? new Date(app.appliedAt).toLocaleDateString() : '',
+        timestamp: app.appliedAt ? new Date(app.appliedAt).getTime() : 0,
+        icon: app.status === 'HIRED' ? CheckCircle2 :
+              app.status === 'REJECTED' ? XCircle :
+              app.status === 'INTERVIEW' ? MessageSquare : FileText
       }))
     )
     .sort((a, b) => b.timestamp - a.timestamp)
     .slice(0, 5);
 
-  // Filter risk indicators dynamically
-  const riskCandidates = candidates
-    .filter(c => c.riskIndicators && c.riskIndicators.length > 0)
+  // Low evidence candidates (evidence score below 30)
+  const lowEvidenceCandidates = candidates
+    .filter(c => c.evidenceScore < 30 && c.evidenceScore > 0)
     .map(c => ({
-      id: c._id || c.id,
+      id: c._id,
       name: c.name,
       role: c.role,
-      risk: c.riskIndicators[0].risk,
+      risk: 'Low evidence coverage',
       confidence: c.evidenceScore
     }))
     .slice(0, 3);
@@ -136,7 +135,7 @@ export default function DashboardPage() {
   // Compute top skills dynamically
   const skillMap: Record<string, { count: number; totalConf: number }> = {};
   candidates.forEach(c => {
-    c.skills.forEach(s => {
+    (c.skills || []).forEach(s => {
       if (!skillMap[s.name]) {
         skillMap[s.name] = { count: 0, totalConf: 0 };
       }
@@ -162,10 +161,10 @@ export default function DashboardPage() {
         description="Your hiring intelligence command center"
         icon={LayoutDashboard}
       >
-        <Link href="/dashboard/candidates">
+        <Link href="/dashboard/jobs/new">
           <Button variant="outline" size="sm" className="text-xs h-8 gap-1.5">
             <UserPlus className="h-3.5 w-3.5" />
-            Add Candidate
+            Create Job
           </Button>
         </Link>
         <Link href="/dashboard/copilot">
@@ -247,8 +246,8 @@ export default function DashboardPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-0 space-y-3">
-              {riskCandidates.length > 0 ? (
-                riskCandidates.map((candidate) => (
+              {lowEvidenceCandidates.length > 0 ? (
+                lowEvidenceCandidates.map((candidate) => (
                   <div key={candidate.id} className="p-3 rounded-lg bg-evidence-risk/5 border border-evidence-risk/10">
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-xs font-semibold">{candidate.name}</span>

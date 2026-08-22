@@ -446,10 +446,30 @@ const getEvidence = async (req, res, next) => {
 
 // ────────────────────────────────────────────────────────────────────────────────
 // GET /api/v1/evidence/candidate/:candidateId  (Recruiter access)
+// Organization-scoped: recruiter can only view evidence for candidates who have
+// applied to their organization's jobs.
 // ────────────────────────────────────────────────────────────────────────────────
 const getCandidateEvidenceForRecruiter = async (req, res, next) => {
     try {
         const { candidateId } = req.params;
+        const Organization = require('../models/Organization');
+        const Application = require('../models/Application');
+
+        // SECURITY: Verify recruiter belongs to an organization
+        const org = await Organization.findOne({ recruiters: req.user._id });
+        if (!org) {
+            throw new ApiError(403, 'You are not associated with any organization');
+        }
+
+        // SECURITY: Verify candidate has applied to this organization's jobs
+        const hasApplication = await Application.exists({
+            candidate: candidateId,
+            organization: org._id,
+        });
+
+        if (!hasApplication) {
+            throw new ApiError(403, 'You do not have access to this candidate\'s evidence');
+        }
 
         // Recruiters can only read evidence summaries — not full evaluation detail
         const evidence = await Evidence.find({ candidate: candidateId })
