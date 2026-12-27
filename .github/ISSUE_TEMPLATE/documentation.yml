@@ -1,0 +1,36 @@
+name: Documentation
+description: Suggest an improvement, correction, or addition to documentation
+title: "[Docs]: "
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: Help make Confido AI easier to understand, install, and contribute to. Never include credentials or real candidate data.
+  - type: dropdown
+    id: doc_area
+    attributes:
+      label: Documentation location
+      options:
+        - README.md
+        - CONTRIBUTING.md
+        - docs/DEVELOPMENT.md
+        - docs/ARCHITECTURE.md
+        - docs/ROADMAP.md
+        - Service README / inline docs
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: issue
+    attributes:
+      label: What is missing, unclear, or outdated?
+      description: Link the file/section if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested improvement
+      description: Describe the clarification or exact wording you recommend.
+    validations:
+      required: false

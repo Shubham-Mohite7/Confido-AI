@@ -1,0 +1,13 @@
+# Default owner for all files in the repository
+* @prakash-2409
+
+# Explicit ownership for critical areas
+/.github/ @prakash-2409
+/SECURITY.md @prakash-2409
+/GOVERNANCE.md @prakash-2409
+/LICENSE @prakash-2409
+/backend/ @prakash-2409
+/frontend/ @prakash-2409
+/ml-service/ @prakash-2409
+/docker/ @prakash-2409
+/scripts/ @prakash-2409
