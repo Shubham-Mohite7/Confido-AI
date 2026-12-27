@@ -12,6 +12,22 @@ __pycache__/
 .env
 .env.local
 .env.*.local
+docker/.env
+ml-service/.env
+
+# Local databases, uploads, and backups
+backups/
+uploads/
+backend/uploads/
+*.db
+*.sqlite
+*.sqlite3
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Build outputs
 dist/
