@@ -69,7 +69,14 @@ Visit `http://localhost:8000/docs` to inspect the implemented API. Run `python -
 | ML | `python -m pytest` |
 | Full stack | `docker compose config --quiet`, build and check service health |
 
-The existing CI baseline was failing at backend and frontend linting when this guide was written. Automated clean-start smoke testing and CI repair are roadmap work. Report the exact error and service when opening a bug. These instructions were checked against configuration and scripts, not executed end-to-end in a clean Docker environment.
+The existing CI baseline was failing at backend and frontend linting when this guide was written. Known verified configuration mismatches to watch for:
+
+- **Docker Compose defaults (`docker-compose.yml`):** `CORS_ORIGIN` and `FRONTEND_URL` default to `http://localhost:3000` while `frontend` publishes port `3001:3000`. `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_ML_URL` default to Docker-internal hostnames (`http://backend:5000/api/v1`, `http://ml-service:8000`), which the host browser cannot resolve unless overridden in your local `.env` to `http://localhost:5000/api/v1` and `http://localhost:8000`.
+- **Makefile health check (`Makefile`):** `make health` queries `http://localhost:8000/health`, whereas `ml-service/app/main.py` serves health status at `http://localhost:8000/`.
+- **ML test contract drift:** `ml-service/tests/test_ml_service.py` asserts `score` and `matched_keywords` on `POST /analyze`, while `ml-service/app/main.py` returns `{"claims": [...]}`.
+- **Runtime versions:** Dockerfiles use Node 18 / Python 3.10; CI uses Node 18 / Python 3.11.
+
+Automated clean-start smoke testing and CI repair are roadmap work. Report the exact error and service when opening a bug. These instructions were checked against configuration and scripts, not executed end-to-end in a clean Docker environment.
 
 ## Data and security
 
