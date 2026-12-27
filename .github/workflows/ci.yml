@@ -121,7 +121,7 @@ jobs:
 
       - name: Run tests
         working-directory: ./ml-service
-        run: pytest || echo "No tests found"
+        run: pytest
 
   # Docker Build Test
   docker-build:
