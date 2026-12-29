@@ -9,26 +9,52 @@ const config = require('../config/env');
  * @returns {Promise<Object>} - Semantic similarity metrics
  */
 const matchSemantically = async (resumeText, jobDescription, skills = []) => {
+    const safeResume = typeof resumeText === 'string' ? resumeText : '';
+    const safeJd = typeof jobDescription === 'string' ? jobDescription : '';
+    const safeSkills = Array.isArray(skills) ? skills : [];
+
+    if (!safeResume.trim() || !safeJd.trim()) {
+        return {
+            semantic_match_pct: 0,
+            exact_match_pct: 0,
+            hidden_skills: [],
+            alternative_skills: {}
+        };
+    }
+
     try {
         const response = await axios.post(`${config.mlService.url}/resume/semantic-match`, {
-            resume_text: resumeText,
-            job_description: jobDescription,
-            skills
+            resume_text: safeResume,
+            job_description: safeJd,
+            skills: safeSkills
         }, { timeout: 8000 });
 
         return response.data;
     } catch (error) {
         console.warn('⚠️ FastAPI semantic matcher failed or offline, falling back to local JS matching.');
-        return _localJSAlternativeMatch(resumeText, jobDescription, skills);
+        return _localJSAlternativeMatch(safeResume, safeJd, safeSkills);
     }
 };
 
 /**
  * Local JS matcher fallback if Python service is offline
  */
-const _localJSAlternativeMatch = (resumeText, jobDescription, skills) => {
-    const jdLower = jobDescription.toLowerCase();
-    const rLower = resumeText.toLowerCase();
+const _localJSAlternativeMatch = (resumeText, jobDescription, skills = []) => {
+    const safeResume = typeof resumeText === 'string' ? resumeText.trim() : '';
+    const safeJd = typeof jobDescription === 'string' ? jobDescription.trim() : '';
+    const safeSkills = Array.isArray(skills) ? skills : [];
+
+    if (!safeResume || !safeJd) {
+        return {
+            semantic_match_pct: 0,
+            exact_match_pct: 0,
+            hidden_skills: [],
+            alternative_skills: {}
+        };
+    }
+
+    const jdLower = safeJd.toLowerCase();
+    const rLower = safeResume.toLowerCase();
 
     // Map common alternative concepts
     const mappings = {
@@ -43,7 +69,8 @@ const _localJSAlternativeMatch = (resumeText, jobDescription, skills) => {
     const hiddenSkills = [];
     const alternativeSkills = {};
 
-    skills.forEach(skill => {
+    safeSkills.forEach(skill => {
+        if (typeof skill !== 'string') return;
         const sLower = skill.toLowerCase();
         if (mappings[sLower] && jdLower.includes(mappings[sLower])) {
             hiddenSkills.push(`Mapped candidate '${skill}' to JD requirement '${mappings[sLower]}'`);
@@ -58,8 +85,13 @@ const _localJSAlternativeMatch = (resumeText, jobDescription, skills) => {
         if (rLower.includes(word)) matches++;
     });
 
-    const exactMatchPct = Math.round((matches / Math.max(1, words.length)) * 100);
-    const semanticMatchPct = Math.min(100, exactMatchPct + (hiddenSkills.length * 5) + 12);
+    const exactMatchPct = words.length
+        ? Math.round((matches / words.length) * 100)
+        : 0;
+    const semanticMatchPct = Math.min(
+        100,
+        Math.max(0, exactMatchPct + (hiddenSkills.length * 5) + (exactMatchPct > 0 || hiddenSkills.length > 0 ? 12 : 0))
+    );
 
     return {
         semantic_match_pct: semanticMatchPct,
@@ -70,5 +102,6 @@ const _localJSAlternativeMatch = (resumeText, jobDescription, skills) => {
 };
 
 module.exports = {
-    matchSemantically
+    matchSemantically,
+    _localJSAlternativeMatch
 };

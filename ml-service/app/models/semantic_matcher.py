@@ -31,15 +31,25 @@ def calculate_semantic_similarity(resume_text: str, job_description: str, skills
     Computes exact and semantic similarity between a candidate resume profile and a job description.
     Uses TF-IDF + Cosine Similarity locally and maps synonym overlaps.
     """
-    try:
-        # Standardize strings
-        r_text = resume_text.lower()
-        jd_text = job_description.lower()
+    r_text = (resume_text or "").strip().lower()
+    jd_text = (job_description or "").strip().lower()
+    safe_skills = [s for s in (skills or []) if isinstance(s, str)]
 
+    if not r_text or not jd_text:
+        return {
+            "semantic_match_pct": 0.0,
+            "exact_match_pct": 0.0,
+            "hidden_skills": [],
+            "alternative_skills": {}
+        }
+
+    try:
         # 1. Exact match calculations
         vectorizer = TfidfVectorizer(stop_words='english')
         tfidf_matrix = vectorizer.fit_transform([r_text, jd_text])
         cosine_sim = cosine_similarity(tfidf_matrix[0:1], tfidf_matrix[1:2])[0][0]
+        if not np.isfinite(cosine_sim):
+            cosine_sim = 0.0
         exact_match_pct = round(float(cosine_sim) * 100, 1)
 
         # 2. Semantic synonym mapping
@@ -49,7 +59,7 @@ def calculate_semantic_similarity(resume_text: str, job_description: str, skills
         # Check every synonym mapping
         for tech, categories in SEMANTIC_SYNONYMS.items():
             # If candidate has the tech
-            has_tech = any(s.lower() == tech or tech in s.lower() for s in skills)
+            has_tech = any(s.lower() == tech or tech in s.lower() for s in safe_skills)
             if has_tech:
                 for cat in categories:
                     # If JD requires the broader category
@@ -57,9 +67,10 @@ def calculate_semantic_similarity(resume_text: str, job_description: str, skills
                         detected_hidden_skills.append(f"Mapped candidate '{tech}' to JD requirement '{cat}'")
                         alternative_skills[cat] = tech
 
-        # 3. Compute semantic overlay score
+        # 3. Compute semantic overlay score (avoid inflating zero-overlap inputs)
         semantic_boost = len(alternative_skills) * 4
-        semantic_match_pct = min(100.0, exact_match_pct + semantic_boost + 15) # Default baseline boost for semantic connections
+        baseline_boost = 15 if (exact_match_pct > 0 or alternative_skills) else 0
+        semantic_match_pct = min(100.0, exact_match_pct + semantic_boost + baseline_boost)
 
         # 4. If LLM is available, refine with deep cognitive semantic comparison
         if is_llm_available():
@@ -70,7 +81,7 @@ def calculate_semantic_similarity(resume_text: str, job_description: str, skills
                     semantic_match_pct = refined_scores.get('semantic_match', semantic_match_pct)
                     detected_hidden_skills.extend(refined_scores.get('hidden_skills', []))
             except Exception as ex:
-                logger.warn(f"LLM semantic similarity refinement failed: {ex}")
+                logger.warning(f"LLM semantic similarity refinement failed: {ex}")
 
         # Final sanitization
         return {
@@ -83,9 +94,9 @@ def calculate_semantic_similarity(resume_text: str, job_description: str, skills
     except Exception as e:
         logger.error(f"Semantic similarity matching error: {e}")
         return {
-            "semantic_match_pct": 50.0,
-            "exact_match_pct": 40.0,
-            "hidden_skills": ["Fallbacked due to internal vector calculation error"],
+            "semantic_match_pct": 0.0,
+            "exact_match_pct": 0.0,
+            "hidden_skills": [],
             "alternative_skills": {}
         }
 
