@@ -1,6 +1,10 @@
 const axios = require('axios');
 const config = require('../config/env');
 
+const _isValidScore = (value) => typeof value === 'number' && Number.isFinite(value);
+
+const _clampScore = (value) => Math.min(100, Math.max(0, value));
+
 /**
  * Perform semantic matching against a job description
  * @param {string} resumeText - Unstructured resume text
@@ -29,7 +33,32 @@ const matchSemantically = async (resumeText, jobDescription, skills = []) => {
             skills: safeSkills
         }, { timeout: 8000 });
 
-        return response.data;
+        const data = response && response.data;
+        if (
+            !data ||
+            typeof data !== 'object' ||
+            Array.isArray(data) ||
+            !_isValidScore(data.semantic_match_pct) ||
+            !_isValidScore(data.exact_match_pct)
+        ) {
+            console.warn('⚠️ FastAPI semantic matcher returned invalid scores, falling back to local JS matching.');
+            return _localJSAlternativeMatch(safeResume, safeJd, safeSkills);
+        }
+
+        return {
+            semantic_match_pct: _clampScore(data.semantic_match_pct),
+            exact_match_pct: _clampScore(data.exact_match_pct),
+            hidden_skills: Array.isArray(data.hidden_skills)
+                ? data.hidden_skills.filter(s => typeof s === 'string')
+                : [],
+            alternative_skills: (
+                data.alternative_skills &&
+                typeof data.alternative_skills === 'object' &&
+                !Array.isArray(data.alternative_skills)
+            )
+                ? data.alternative_skills
+                : {}
+        };
     } catch (error) {
         console.warn('⚠️ FastAPI semantic matcher failed or offline, falling back to local JS matching.');
         return _localJSAlternativeMatch(safeResume, safeJd, safeSkills);
