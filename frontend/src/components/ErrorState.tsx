@@ -15,18 +15,19 @@ export function ErrorState({ title = 'Something went wrong', message, onRetry }:
   const messageId = useId();
 
   return (
-    <div
-      role="alert"
-      aria-live="assertive"
-      aria-labelledby={titleId}
-      aria-describedby={messageId}
-      className="flex flex-col items-center justify-center py-16 px-6 text-center select-none w-full"
-    >
+    <div className="flex flex-col items-center justify-center py-16 px-6 text-center select-none w-full">
       <div className="h-12 w-12 rounded-xl bg-destructive/10 flex items-center justify-center mb-4">
         <AlertCircle className="h-6 w-6 text-destructive" aria-hidden="true" focusable="false" />
       </div>
-      <h3 id={titleId} className="text-sm font-semibold text-foreground mb-1">{title}</h3>
-      <p id={messageId} className="text-xs text-muted-foreground max-w-sm leading-relaxed mb-4">{message}</p>
+      <div
+        role="alert"
+        aria-labelledby={titleId}
+        aria-describedby={messageId}
+        className="flex flex-col items-center"
+      >
+        <h3 id={titleId} className="text-sm font-semibold text-foreground mb-1">{title}</h3>
+        <p id={messageId} className="text-xs text-muted-foreground max-w-sm leading-relaxed mb-4">{message}</p>
+      </div>
       {onRetry && (
         <Button
           type="button"

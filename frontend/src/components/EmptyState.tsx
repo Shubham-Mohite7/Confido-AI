@@ -14,19 +14,23 @@ interface EmptyStateProps {
     href?: string;
     onClick?: () => void;
   };
+  announce?: boolean;
   className?: string;
 }
 
-export function EmptyState({ icon: Icon, title, description, action, className }: EmptyStateProps) {
+export function EmptyState({
+  icon: Icon,
+  title,
+  description,
+  action,
+  announce = true,
+  className,
+}: EmptyStateProps) {
   const titleId = useId();
   const descriptionId = useId();
 
   return (
     <div
-      role="status"
-      aria-live="polite"
-      aria-labelledby={titleId}
-      aria-describedby={descriptionId}
       className={cn(
         "flex flex-col items-center justify-center py-16 px-6 text-center select-none",
         className
@@ -35,8 +39,15 @@ export function EmptyState({ icon: Icon, title, description, action, className }
       <div className="h-12 w-12 rounded-xl bg-muted/60 flex items-center justify-center mb-4">
         <Icon className="h-6 w-6 text-muted-foreground/60" aria-hidden="true" focusable="false" />
       </div>
-      <h3 id={titleId} className="text-sm font-semibold text-foreground mb-1">{title}</h3>
-      <p id={descriptionId} className="text-xs text-muted-foreground max-w-sm leading-relaxed">{description}</p>
+      <div
+        role={announce ? 'status' : undefined}
+        aria-labelledby={announce ? titleId : undefined}
+        aria-describedby={announce ? descriptionId : undefined}
+        className="flex flex-col items-center"
+      >
+        <h3 id={titleId} className="text-sm font-semibold text-foreground mb-1">{title}</h3>
+        <p id={descriptionId} className="text-xs text-muted-foreground max-w-sm leading-relaxed">{description}</p>
+      </div>
       {action && (
         <Button
           size="sm"
